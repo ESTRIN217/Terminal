@@ -281,3 +281,15 @@ nativa). El bind `-b <snapshot>:/proc/cpuinfo` se añade al mismo punto que los 
 deja de ejecutarse (batería y sensores ya degradan sin morir por diseño de btop). Sin
 muestreo en background: cpuinfo es estático por arranque del kernel.
 Ver `specs/019-cpuinfo-overlay-btop/`.
+
+La misma familia restringida cubre PCI: en Android stock ni `/proc/bus/pci/devices`
+(fichero, nombre visible pero `open` denegado) ni `/sys/bus/pci/devices` (directorio,
+`readdir` denegado) son legibles para `untrusted_app`, así que `lspci` moría con
+`Cannot open /proc/bus/pci/devices`. Resuelto sin root con overlay vacío (spec 024):
+en el arranque de cada sesión se publican en `files/proc-stat-overlay/pci-devices`
+(fichero vacío) y `files/proc-stat-overlay/sys-pci-devices/` (directorio vacío) y se
+bindean justo tras su bind padre (`-b <snapshot>:/proc/bus/pci/devices` tras
+`-b /proc`, `-b <dir>:/sys/bus/pci/devices` tras `-b /sys`). En móviles ARM64 no hay
+bus PCI real, así que la vista vacía es la respuesta correcta (`lspci` sale 0 sin
+salida); si el host deja leer PCI real, no se emite bind y queda la vía nativa.
+Ver `specs/024-lspci-overlay/`.

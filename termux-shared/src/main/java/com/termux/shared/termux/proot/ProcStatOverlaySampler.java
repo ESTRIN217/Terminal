@@ -78,6 +78,10 @@ public final class ProcStatOverlaySampler {
     private static final String HOST_PROC_UPTIME_PATH = "/proc/uptime";
     /** {@link Build.SOC_MODEL} is populated only from API 31; minSdk is 24, so a guard is mandatory (same pattern as {@link GpuDeviceReader}). */
     private static final int SOC_MODEL_MIN_API = Build.VERSION_CODES.S;
+    /** Host path of the PCI procfs source served empty (spec 024). */
+    private static final String HOST_PROC_PCI_DEVICES_PATH = "/proc/bus/pci/devices";
+    /** Host path of the PCI sysfs source served empty (spec 024). */
+    private static final String HOST_SYS_PCI_DEVICES_PATH = "/sys/bus/pci/devices";
     /** Guest path bound to the cpuinfo snapshot (spec 019 RF-2). */
     private static final String GUEST_PROC_CPUINFO_PATH = "/proc/cpuinfo";
     /** Guest path bound to the uptime snapshot (spec 019 enmienda RF-9). */
@@ -190,9 +194,10 @@ public final class ProcStatOverlaySampler {
 
     /**
      * Prepare the overlay for a new proot session: probe the direct readability
-     * of the procfs sources, decide the cpuinfo enrichment snapshot (spec 019),
-     * ensure the snapshot directory, write the initial snapshots synchronously
-     * and start (or keep) the sampler when any live-stat overlay applies.
+     * of the procfs sources, decide the cpuinfo enrichment snapshot (spec 019)
+     * and the empty PCI overlay (spec 024), ensure the snapshot directory,
+     * write the initial snapshots synchronously and start (or keep) the sampler
+     * when any live-stat overlay applies.
      *
      * <p>Spec 019 added a second, semantic kind of overlay: {@code /proc/cpuinfo}
      * is directly readable but Android arm64 kernels omit the {@code model name}
@@ -201,6 +206,13 @@ public final class ProcStatOverlaySampler {
      * sampler. A session served only that overlay keeps {@code isSampling()}
      * untouched: {@link #onProotSessionRemoved()} is a safe no-op then
      * ({@code sSampler} stays {@code null}).</p>
+     *
+     * <p>Spec 024 adds a third static overlay for PCI: on arm64 Android neither
+     * {@code /proc/bus/pci/devices} nor {@code /sys/bus/pci/devices} is
+     * readable by the app uid, so {@code lspci} dies with {@code Permission
+     * denied}. Served as empty (see {@link PciOverlayLibrary}): the correct
+     * answer on those devices is zero PCI buses. Same static/no-sampler
+     * lifecycle as cpuinfo.</p>
      *
      * @param context App context for {@code FileUtils} and {@code ActivityManager}.
      * @return Returns the {@code {host, guest}} bind pairs for
@@ -213,11 +225,17 @@ public final class ProcStatOverlaySampler {
         boolean memRead = isDirectlyReadable(HOST_PROC_MEMINFO_PATH);
         boolean loadRead = isDirectlyReadable(HOST_PROC_LOADAVG_PATH);
         boolean uptimeRead = isDirectlyReadable(HOST_PROC_UPTIME_PATH);
+        boolean procPciRead = isDirectlyReadable(HOST_PROC_PCI_DEVICES_PATH);
+        boolean sysPciRead = isDirectoryReadable(HOST_SYS_PCI_DEVICES_PATH);
 
         // Spec 019 (RF-2/RF-3/RF-4): decide the cpuinfo enrichment overlay.
         String[] cpuInfoBind = prepareCpuInfoOverlayBind();
 
-        if (statRead && memRead && loadRead && uptimeRead && cpuInfoBind == null)
+        // Spec 024 (RF-2/RF-3): PCI overlay applies only when a source is blocked.
+        boolean pciOverlayNeeded = !procPciRead || !sysPciRead;
+
+        if (statRead && memRead && loadRead && uptimeRead && cpuInfoBind == null
+            && !pciOverlayNeeded)
             return null; // nothing is blocked and no enrichment applies: pure native passthrough (RF-3, NFR-5)
 
         Error directoryError = FileUtils.createDirectoryFile(
@@ -235,12 +253,15 @@ public final class ProcStatOverlaySampler {
             cpuInfoBind = null;
         }
 
+        List<String[]> pciBinds = preparePciOverlayBinds(procPciRead, sysPciRead);
+
         List<String[]> binds = new ArrayList<>();
         if (cpuInfoBind != null)
             binds.add(cpuInfoBind);
+        binds.addAll(pciBinds);
 
         if (statRead && memRead && loadRead && uptimeRead)
-            return binds; // only the static cpuinfo overlay applies: no sampler, no session count
+            return binds; // only static overlays apply (cpuinfo/PCI): no sampler, no session count
 
         // At least one live-stat source needs the overlay: run (or keep) the sampler.
         if (sSampler == null) {
@@ -283,6 +304,59 @@ public final class ProcStatOverlaySampler {
         writeSnapshotAtomic(TermuxConstants.DEBIAN_PROC_OVERLAY_CPUINFO_FILE_PATH,
             ProcCpuInfoOverlayLibrary.buildSyntheticCpuInfo(cpuInfoText, cpuName));
         return new String[]{TermuxConstants.DEBIAN_PROC_OVERLAY_CPUINFO_FILE_PATH, GUEST_PROC_CPUINFO_PATH};
+    }
+
+    /**
+     * Decide and materialize the empty PCI overlays of spec 024.
+     *
+     * <p>Materializes {@code files/proc-stat-overlay/pci-devices} (empty file)
+     * and {@code files/proc-stat-overlay/sys-pci-devices/} (empty directory)
+     * only for blocked sources. Both are static per boot: no sampler, no
+     * background thread. Existing host files are left intact (idempotent);
+     * creation failures log and skip that bind (RF-4).</p>
+     *
+     * @param procPciRead Whether {@code /proc/bus/pci/devices} is directly readable.
+     * @param sysPciRead Whether {@code /sys/bus/pci/devices} is directly readable.
+     * @return Returns the PCI bind pairs for blocked sources with valid host
+     * snapshots, or an empty list when native (RF-3) or creation failed (RF-4).
+     */
+    @NonNull
+    private static List<String[]> preparePciOverlayBinds(boolean procPciRead, boolean sysPciRead) {
+        if (procPciRead && sysPciRead)
+            return new ArrayList<>();
+
+        String procHost = null;
+        String sysHost = null;
+
+        if (!procPciRead) {
+            File procFile = new File(TermuxConstants.DEBIAN_PROC_OVERLAY_PCI_DEVICES_FILE_PATH);
+            if (!procFile.isFile() && !procFile.exists()) {
+                writeSnapshotAtomic(TermuxConstants.DEBIAN_PROC_OVERLAY_PCI_DEVICES_FILE_PATH, "");
+            } else if (procFile.exists() && !procFile.isFile()) {
+                Logger.logErrorExtended(LOG_TAG,
+                    "Failed to create PCI overlay file (not a file): " + procFile);
+            }
+            if (procFile.isFile())
+                procHost = TermuxConstants.DEBIAN_PROC_OVERLAY_PCI_DEVICES_FILE_PATH;
+            else if (procFile.exists())
+                Logger.logError(LOG_TAG, "PCI overlay file missing: " + procFile);
+        }
+
+        if (!sysPciRead) {
+            File sysDir = new File(TermuxConstants.DEBIAN_SYS_OVERLAY_PCI_DEVICES_DIR_PATH);
+            if (!sysDir.isDirectory()) {
+                Error dirError = FileUtils.createDirectoryFile(
+                    TermuxConstants.DEBIAN_SYS_OVERLAY_PCI_DEVICES_DIR_PATH);
+                if (dirError != null) {
+                    Logger.logErrorExtended(LOG_TAG,
+                        "Failed to create PCI sys overlay directory\n" + dirError);
+                }
+            }
+            if (sysDir.isDirectory())
+                sysHost = TermuxConstants.DEBIAN_SYS_OVERLAY_PCI_DEVICES_DIR_PATH;
+        }
+
+        return PciOverlayLibrary.overlays(procPciRead, sysPciRead, procHost, sysHost);
     }
 
     /**
@@ -354,6 +428,24 @@ public final class ProcStatOverlaySampler {
             in.read();
             return true;
         } catch (IOException | SecurityException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Probe a sysfs/procfs directory for direct listability by this app's uid
+     * (spec 024). A denied {@code readdir} returns {@code null} from
+     * {@code File.list()}; opening a directory as a stream is not meaningful
+     * for the PCI probe.
+     *
+     * @param path Host path to probe.
+     * @return Returns {@code true} if the directory could be listed.
+     */
+    public static boolean isDirectoryReadable(@NonNull String path) {
+        try {
+            String[] entries = new File(path).list();
+            return entries != null;
+        } catch (SecurityException e) {
             return false;
         }
     }

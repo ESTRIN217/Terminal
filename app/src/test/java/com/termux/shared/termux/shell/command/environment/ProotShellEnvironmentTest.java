@@ -262,9 +262,52 @@ public class ProotShellEnvironmentTest {
             TermuxConstants.DEBIAN_PROC_OVERLAY_MEMINFO_FILE_PATH,
             TermuxConstants.DEBIAN_PROC_OVERLAY_LOADAVG_FILE_PATH,
             TermuxConstants.DEBIAN_PROC_OVERLAY_CPUINFO_FILE_PATH,
-            TermuxConstants.DEBIAN_PROC_OVERLAY_UPTIME_FILE_PATH}) {
+            TermuxConstants.DEBIAN_PROC_OVERLAY_UPTIME_FILE_PATH,
+            TermuxConstants.DEBIAN_PROC_OVERLAY_PCI_DEVICES_FILE_PATH,
+            TermuxConstants.DEBIAN_SYS_OVERLAY_PCI_DEVICES_DIR_PATH}) {
             Assert.assertTrue(path.startsWith(TermuxConstants.DEBIAN_PROC_OVERLAY_DIR_PATH + "/"));
         }
+    }
+
+    // ---- spec 024: PCI overlay binds ----
+
+    @Test
+    public void testBuildProotCommand_sysPciOverlayBind_insertedAfterSysBind() {
+        List<String[]> binds = Arrays.<String[]>asList(
+            new String[]{"/x/sys-pci-devices", "/sys/bus/pci/devices"});
+
+        String[] command = ProotShellEnvironment.buildProotCommand("/root", null, false, binds);
+
+        int sysIndex = indexOf(command, "/sys");
+        Assert.assertTrue(sysIndex >= 0);
+        // The sysfs PCI bind shadows -b /sys, so it sits right after it.
+        Assert.assertEquals("-b", command[sysIndex + 1]);
+        Assert.assertEquals("/x/sys-pci-devices:/sys/bus/pci/devices", command[sysIndex + 2]);
+        Assert.assertEquals("--login", command[command.length - 1]);
+    }
+
+    @Test
+    public void testBuildProotCommand_mixedProcAndSysBinds_partitioned() {
+        List<String[]> binds = Arrays.asList(
+            new String[]{"/x/proc-overlay/pci-devices", "/proc/bus/pci/devices"},
+            new String[]{"/x/proc-overlay/stat", "/proc/stat"},
+            new String[]{"/x/sys-pci-devices", "/sys/bus/pci/devices"});
+
+        String[] command = ProotShellEnvironment.buildProotCommand("/root", null, false, binds);
+
+        int procIndex = indexOf(command, "/proc");
+        int sysIndex = indexOf(command, "/sys");
+        // /proc binds keep their order after -b /proc, before -b /sys.
+        Assert.assertEquals("-b", command[procIndex + 1]);
+        Assert.assertEquals("/x/proc-overlay/pci-devices:/proc/bus/pci/devices", command[procIndex + 2]);
+        Assert.assertEquals("-b", command[procIndex + 3]);
+        Assert.assertEquals("/x/proc-overlay/stat:/proc/stat", command[procIndex + 4]);
+        Assert.assertEquals("-b", command[procIndex + 5]);
+        Assert.assertEquals("/sys", command[procIndex + 6]);
+        // /sys bind deferred until after -b /sys.
+        Assert.assertEquals("-b", command[sysIndex + 1]);
+        Assert.assertEquals("/x/sys-pci-devices:/sys/bus/pci/devices", command[sysIndex + 2]);
+        Assert.assertEquals("--login", command[command.length - 1]);
     }
 
     private static int indexOf(String[] command, String needle) {

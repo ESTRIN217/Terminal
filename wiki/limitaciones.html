@@ -154,6 +154,21 @@
                         ese tamaño.
                     </p>
 
+                    <h2><code>lspci</code> sin PCI en Android — resuelto con overlay vacío</h2>
+                    <p>
+                        En Android stock, <code>lspci</code> moría con
+                        <code>Cannot open /proc/bus/pci/devices</code>: ni
+                        <code>/proc/bus/pci/devices</code> ni <code>/sys/bus/pci/devices</code>
+                        son legibles para la app (SELinux <code>untrusted_app</code> + <code>hidepid</code>,
+                        sin root no se puede leer PCI real). En móviles ARM64 no hay bus PCI real,
+                        así que la respuesta correcta es «cero buses» (spec&nbsp;024): en el arranque de
+                        cada sesión Debian se bindean dos snapshots vacíos legibles (un fichero para
+                        <code>/proc/bus/pci/devices</code> y un directorio para
+                        <code>/sys/bus/pci/devices</code>). <code>lspci</code> sale con código 0 y
+                        salida vacía en lugar de fallar. Si el dispositivo deja leer PCI real
+                        (root, permissive o VM), no se emite bind y se usa la vía nativa.
+                    </p>
+
                     <h2>Gráficos GPU: llvmpipe por defecto (y cuándo se acelera)</h2>
                     <p>
                         Dentro de la sesión Debian, <code>glxinfo</code> y <code>vulkaninfo</code>

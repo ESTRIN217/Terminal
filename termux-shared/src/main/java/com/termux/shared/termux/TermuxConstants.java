@@ -572,6 +572,10 @@ public final class TermuxConstants {
     public static final String DEBIAN_PROC_OVERLAY_CPUINFO_FILE_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/cpuinfo";
     /** Host path of the synthetic {@code /proc/uptime} snapshot bound as {@code /proc/uptime} (spec 019 enmienda RF-9; live sampler tick). */
     public static final String DEBIAN_PROC_OVERLAY_UPTIME_FILE_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/uptime";
+    /** Host path of the empty synthetic PCI file bound as {@code /proc/bus/pci/devices} (spec 024; no PCI on arm64 Android). */
+    public static final String DEBIAN_PROC_OVERLAY_PCI_DEVICES_FILE_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/pci-devices";
+    /** Host path of the empty synthetic PCI directory bound as {@code /sys/bus/pci/devices} (spec 024; no PCI on arm64 Android). */
+    public static final String DEBIAN_SYS_OVERLAY_PCI_DEVICES_DIR_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/sys-pci-devices";
 
     /** Directory under the app files directory where the Mesa {@code .deb} packages downloaded for the GPU acceleration pipeline are staged before installation (spec 011). */
     public static final String DEBIAN_GPU_DEBS_DIR_PATH = TERMUX_FILES_DIR_PATH + "/debian/gpu-debs";

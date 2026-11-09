@@ -506,18 +506,29 @@ public class ProotShellEnvironment extends AndroidShellEnvironment {
         command.add("/dev/pts");
         command.add("-b");
         command.add("/proc");
-        // Synthetic proc snapshots (spec 010): the more specific bind destination
-        // /proc/<file> shadows the /proc directory bind for that file only.
+        // Synthetic proc snapshots (spec 010/019/024): the more specific bind
+        // destination /proc/<file> shadows the /proc directory bind for that
+        // file only. Sysfs binds (spec 024 PCI) must shadow -b /sys instead,
+        // so they are deferred until after it below.
+        List<String[]> sysOverlayBinds = new ArrayList<>();
         if (overlayBinds != null) {
             for (String[] bind : overlayBinds) {
                 if (bind == null || bind.length < 2 || bind[0] == null || bind[1] == null)
                     continue;
-                command.add("-b");
-                command.add(bind[0] + ":" + bind[1]);
+                if (bind[1].startsWith("/sys/"))
+                    sysOverlayBinds.add(bind);
+                else {
+                    command.add("-b");
+                    command.add(bind[0] + ":" + bind[1]);
+                }
             }
         }
         command.add("-b");
         command.add("/sys");
+        for (String[] bind : sysOverlayBinds) {
+            command.add("-b");
+            command.add(bind[0] + ":" + bind[1]);
+        }
         // Android /system read-only (spec 014, RF-8): lets the guest run the X11
         // companion paste command (/system/bin/pm, /system/bin/app_process are
         // hidden without it). Kernel permissions and SELinux are unchanged.
