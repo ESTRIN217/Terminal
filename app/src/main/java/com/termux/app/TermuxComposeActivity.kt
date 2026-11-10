@@ -67,6 +67,7 @@ import com.termux.terminal.TerminalSession
 import com.termux.terminal.compose.ComposeTerminalSessionClient
 import com.termux.terminal.compose.ComposeTerminalViewClient
 import com.termux.terminal.compose.BrowserLogic
+import com.termux.terminal.compose.CustomTabsOpener
 import com.termux.terminal.compose.DebianInstallerScreen
 import com.termux.terminal.compose.ExtraKeysConfig
 import com.termux.terminal.compose.TerminalColorSchemeLoader
@@ -299,7 +300,7 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
                         onPasteFromClipboard = { pasteFromClipboard() },
                         onOpenFileManager = { addFileManagerSession(null) },
                         onOpenX11 = { addX11Session() },
-                        onOpenBrowserTab = { addBrowserSession(null) },
+                        onOpenBrowser = { CustomTabsOpener.open(this@TermuxComposeActivity, CustomTabsOpener.DRAWER_URL) },
                         onOpenLink = { handleOpenLink(it) },
                         onNewFileManagerTab = { addFileManagerSession(null) },
                         onCreateFileManagerShortcut = { createFileManagerLauncherShortcut(it) },
@@ -443,28 +444,16 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     }
 
     /**
-     * Opens a new browser session tab, honoring the sessions cap (spec 022, RF-1).
-     * The tab is purely UI backed: closing it later never touches TermuxService.
-     */
-    private fun addBrowserSession(initialUrl: String?) {
-        if (mViewModel.uiState.value.sessions.size >= MAX_SESSIONS) {
-            Toast.makeText(this, R.string.title_max_terminals_reached, Toast.LENGTH_SHORT).show()
-        } else {
-            mViewModel.createBrowserSession(initialUrl)
-        }
-    }
-
-    /**
-     * Routes a link tap per the in-app browser preference (spec 022, RF-4/RF-5/RF-7/RF-8):
-     * http/s with the preference on opens a new browser tab; everything else — including
-     * when the preference is off — is handed to the system browser like before (RF-5).
+     * Routes a link tap per the Custom Tab preference (spec 025, RF-1/RF-3/RF-4):
+     * http/s with the preference on opens a Custom Tab; everything else — including
+     * when the preference is off — is handed to the system browser (RF-3).
      *
      * @param uri the identified link URI (spec 003 allowlist output)
      */
     private fun handleOpenLink(uri: String) {
         val internal = mPreferences.isLinksInternalBrowserEnabled()
         when (BrowserLogic.routeLink(uri, internal)) {
-            BrowserLogic.LinkRoute.INTERNAL_TAB -> addBrowserSession(uri)
+            BrowserLogic.LinkRoute.CUSTOM_TAB -> CustomTabsOpener.open(this, uri)
             BrowserLogic.LinkRoute.EXTERNAL -> ShareUtils.openUrl(this, uri)
         }
     }
@@ -1138,11 +1127,6 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
         // Spec 014: X11 tabs are UI-only; dispose their controller (bus leave) here.
         if (model is TermuxSessionUiModel.X11) {
             com.termux.terminal.x11.X11SessionRegistry.release(model.id)
-        }
-
-        // Spec 022: browser tabs are UI-only too; close their engine session (RF-9).
-        if (model is TermuxSessionUiModel.Browser) {
-            com.termux.terminal.compose.BrowserTabRegistry.release(model.id)
         }
 
         if (mViewModel.uiState.value.sessions.isEmpty()) {

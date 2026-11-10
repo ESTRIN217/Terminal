@@ -85,7 +85,7 @@ private const val LOG_TAG = "TermuxMainScreen"
  * @param onPasteFromClipboard Callback to paste the clipboard into the active terminal session
  * @param onOpenFileManager Callback to open the file manager
  * @param onOpenX11 Callback to open an X11 session tab (spec 014)
- * @param onOpenBrowserTab Callback to open a new blank browser tab (spec 022, RF-1)
+ * @param onOpenBrowser Callback to open a Custom Tab in the system browser (spec 025, RF-5)
  * @param onNewFileManagerTab Callback to open an additional file manager tab (spec 008, RF-10)
  * @param onOpenLink Callback to open a link per the app preference (spec 022, RF-4/RF-5/RF-7/RF-8)
  * @param onCreateFileManagerShortcut Callback to pin a launcher shortcut to a folder (RF-16)
@@ -117,7 +117,7 @@ fun TermuxMainScreen(
     onPasteFromClipboard: () -> Unit,
     onOpenFileManager: () -> Unit,
     onOpenX11: () -> Unit,
-    onOpenBrowserTab: () -> Unit,
+    onOpenBrowser: () -> Unit,
     onNewFileManagerTab: () -> Unit,
     onOpenLink: (String) -> Unit,
     onCreateFileManagerShortcut: (File) -> Unit,
@@ -181,9 +181,9 @@ fun TermuxMainScreen(
                 viewModel.setDrawerOpen(false)
                 onOpenX11()
             },
-            onNewBrowserTabClick = {
+            onOpenBrowserClick = {
                 viewModel.setDrawerOpen(false)
-                onOpenBrowserTab()
+                onOpenBrowser()
             },
             onSettingsClick = {
                 viewModel.setDrawerOpen(false)
@@ -467,9 +467,6 @@ fun TermuxMainScreen(
                             val sticky = viewModel.uiState.value.extraKeysModifiers
                             controller.sendExtraKey(key, isMacro, sticky)
                         }
-                        // Browser tabs have no terminal keys (spec 022): the GeckoView
-                        // owns its own input when focused. T8 wires focus handoff.
-                        is TermuxSessionUiModel.Browser -> {}
                     }
                 }
             }
@@ -775,17 +772,6 @@ private fun SessionPane(
             sessionId = model.id,
             tag = model.tag,
             onCloseSession = { onRemoveSession(model) },
-            isActivePane = isActivePane,
-            onActivatePane = { onPaneFocused(model.id) },
-            modifier = modifier
-        )
-        // Spec 022: browser panes never paint terminals; the host owns the chrome
-        // (URL bar, RF-2) and the RF-6 overlay. It is not split-aware: one pane.
-        is TermuxSessionUiModel.Browser -> BrowserSessionHost(
-            sessionId = model.id,
-            initialUrl = model.initialUrl,
-            onCloseSession = { onRemoveSession(model) },
-            onOpenLink = onOpenLink,
             isActivePane = isActivePane,
             onActivatePane = { onPaneFocused(model.id) },
             modifier = modifier

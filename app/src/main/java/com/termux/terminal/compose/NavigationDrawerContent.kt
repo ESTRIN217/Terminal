@@ -40,9 +40,9 @@ import com.termux.R
  * @param onOpenChange Callback when the drawer open state changes
  * @param onFileManagerClick Callback when the file manager button is clicked
  * @param onX11Click Callback when the X11 button is clicked (spec 014)
+ * @param onOpenBrowserClick Callback for the trailing "open browser" action (spec 025, RF-5)
  * @param onSettingsClick Callback when the settings button is clicked
  * @param onToggleKeyboardClick Callback when the toggle keyboard button is clicked
- * @param onNewBrowserTabClick Callback for the trailing "new browser tab" action (spec 022, RF-1)
  * @param modifier Modifier to apply
  * @param content The content to display inside the drawer
  */
@@ -52,7 +52,7 @@ fun TermuxNavigationDrawer(
     onOpenChange: (Boolean) -> Unit,
     onFileManagerClick: () -> Unit,
     onX11Click: () -> Unit,
-    onNewBrowserTabClick: () -> Unit,
+    onOpenBrowserClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onToggleKeyboardClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -125,11 +125,11 @@ fun TermuxNavigationDrawer(
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
 
-                   // Spec 022 (RF-1): the trailing "new browser tab" drawer action.
+                    // Spec 025 (RF-5): the trailing "open browser" drawer action.
                     NavigationDrawerItem(
                         label = { Text(stringResource(R.string.action_open_browser)) },
                         selected = false,
-                        onClick = onNewBrowserTabClick,
+                        onClick = onOpenBrowserClick,
                         icon = {
                             Icon(
                                 imageVector = Icons.Default.Public,

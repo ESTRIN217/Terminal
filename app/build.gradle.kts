@@ -21,7 +21,6 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.termux"
 
-    // Spec 022: GeckoView 159 exige compilar contra android-37.2 (checkAarMetadata).
     // Solo compileSdk; targetSdk sigue en 28 (intencional, ver AGENTS.md).
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     ndkVersion = System.getenv("JITPACK_NDK_VERSION") ?: providers.gradleProperty("ndkVersion").orNull ?: ""
@@ -45,16 +44,15 @@ android {
         implementation(project(":filemanager"))
         // Spec 014: servidor X11 (verificación + cliente LorieView en pestañas).
         implementation(project(":termux-x11-lorie"))
-        // Spec 022: motor GeckoView del navegador interno (solo app; las librerías
-        // Java puras NUNCA lo ven. RNF-1 del plan).
-        implementation(libs.geckoview)
+        // Spec 025: androidx.browser — lanza Custom Tabs del navegador del
+        // sistema (~150 KB); reemplaza al motor GeckoView (spec 022).
+        implementation(libs.browser)
     }
 
     defaultConfig {
         applicationId = "com.estrin217.terminal"
-        // Spec 022 RNF-0 (enmienda): minSdk 26 — GV release 159 lo exige
-        // (antes 24 por proot/getifaddrs, que sigue satisfecho con 26).
-        minSdk = providers.gradleProperty("minSdkVersion").orNull?.toInt() ?: 26
+        // Spec 025: sin GV; minSdk vuelve a 24 (spec 022 lo subió a 26 solo por GV).
+        minSdk = providers.gradleProperty("minSdkVersion").orNull?.toInt() ?: 24
         targetSdk = providers.gradleProperty("targetSdkVersion").orNull?.toInt() ?: 28
         versionCode = 123
         val verName = appVersionName.ifEmpty { "3.1.0" }

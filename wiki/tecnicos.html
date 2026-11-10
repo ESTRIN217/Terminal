@@ -69,7 +69,7 @@
                         <dt>Toolchain</dt>
                         <dd>JDK 17 · NDK <code>30.0.14904198</code> · CMake 3.31.6 · Gradle 9.7.1 · AGP 9.4.1 · Kotlin 2.4.20 · Compose BOM 2026.09.00</dd>
                         <dt>SDK</dt>
-                        <dd><code>minSdk 26</code> (Android 8.0), código nativo compilado contra android-28. El <code>targetSdk 28</code> es <strong>intencional</strong>: subirlo activa scoped storage y otras restricciones que rompen el modelo de acceso a ficheros.</dd>
+                        <dd><code>minSdk 24</code> (Android 7.0), código nativo compilado contra android-28; el <code>compileSdk</code> es 37.2 (decisión del mantenedor; SPEC 022 lo había subido a 37.2 por GeckoView, pero se conserva). El <code>targetSdk 28</code> es <strong>intencional</strong>: subirlo activa scoped storage y otras restricciones que rompen el modelo de acceso a ficheros.</dd>
                         <dt>ABIs</dt>
                         <dd><code>arm64-v8a</code> únicamente: el binario <code>proot</code> (loader + ensamblador AArch64) está portado solo a ARM64 y no se soportan otras ABIs en runtime.</dd>
                         <dt>Paquete</dt>

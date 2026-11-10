@@ -9,6 +9,29 @@ y no está afiliado al equipo de Termux.
 
 ## [Sin publicar]
 
+### Eliminado
+
+- **Navegador interno y pestañas GeckoView** (spec 025, revierte spec 022): la
+  app deja de embarcar motor web (arm64-v8a, pin 159) y de crear
+  "pestañas Navegador" en el sistema polimórfico; el drawer ahora solo abre
+  una **pestaña personalizada** (Custom Tab, `androidx.browser`) del navegador
+  del sistema (esquemas `http`/`https` únicamente); los enlaces del
+  terminal y del Menú «Más» con el ajuste «Abrir enlaces en pestaña
+  personalizada» abren en esa pestaña; sin enlace personalizado o con el
+  ajuste desactivado caen al navegador externo (`ACTION_VIEW`), y los esquemas
+  no web (`mailto:`, `file://`,…) siguen siempre por cauce externo.
+- **`minSdk` 26 → 24**: GV era el único motivo del aumento a 26 de spec 022;
+  `targetSdk 28` se mantiene intencional y `compileSdk 37.2` también.
+
+### Cambiado
+
+- **Enlaces del terminal → pestaña personalizada**: con o sin ajuste activo,
+  la app no reclama un motor propio; la web la pinta el navegador del usuario.
+- **Drawer: «Navegador» → «Abrir en navegador»**: lanza una pestaña
+  personalizada (URL inicial `https://www.google.com`); si ningún navegador
+  puede atenderlo, aviso discreto sin cierre de la app.
+- Tamaño del APK muy reducido (~104 MB APK release con GV → decenas de MB).
+
 
 ## [3.1.0] — 2026-10-30
 

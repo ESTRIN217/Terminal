@@ -99,7 +99,6 @@ private fun SessionTab(
                     imageVector = when (session) {
                         is TermuxSessionUiModel.FileManager -> Icons.Default.Folder
                         is TermuxSessionUiModel.X11 -> Icons.Default.DesktopWindows
-                        is TermuxSessionUiModel.Browser -> Icons.Default.Public
                         else -> Icons.Default.Terminal
                     },
                     contentDescription = stringResource(R.string.session),

@@ -5,10 +5,12 @@
   patrón correcto + los `+github-debug` de CI. En master (`aeacac26`).
   **Pendiente:** commit de reajustes del sitio (`public/`, usuario) +
   `update-site.py` + `firebase deploy --only hosting` (sitio y wiki, dos targets).
-- **Sitio (`public/`) reajustado por el mantenedor (2026-10-31)**: footer de 4
-  columnas, cards podadas a 4, FAQ ampliada, Android 8.0/API 26, minSdk en
-  JSON-LD (ambos HTML). El `404.html` del sitio se dejó SIN datos que caducan
+- **Sitio (`public/`) reajustado (2026-10-31 → 2026-11-09)**: footer de 4 columnas, cards
+  podadas a 4, FAQ ampliada; el 2026-11-09 API 8.0/26 pasó a **7.0/24** en el texto de
+  requisitos, en el JSON-LD y en `wiki/`. El `404.html` del sitio se dejó SIN datos
+  que caducan
   (enlaces a `/releases/latest`, sin versión/fecha horneada).
+- **Spec 025 CERRADA (2026-11-09; verificada en dispositivo por el mantenedor)**: `specs/025-navegador-custom-tabs/` — spec 022 REVERTIDA: GeckoView fuera (catálogo, repo Mozilla, AAR, código, strings, licencias); APK debug universal ~42.5 MB (era ~140 MB), sin `libxul.so`/`:sandboxed_tab_*`; `minSdk` restituido a **24**; `compileSdk` 37.2 y `targetSdk` 28 intactos; `androidx.browser` 1.10.0; clave `KEY_LINKS_OPEN_INTERNAL` intacta. Tests verdes; drawer → «Abrir en navegador» (Custom Tab a google.com). Pendiente de release/tag con `update-site.py` (APK release cifra R8 vía CI) y firebase deploy hosting (sitio y wiki).
 - **Wiki revisada (2026-10-31, `aeacac26`)**: API 26/APK ~104 MB, navegador interno,
   ejecutar/descomprimir, abrir enlaces; nueva página `tecnicos.html` (internals proot+rootfs, CI, SDD).
   Versionless, sin JS. Sin desplegar.

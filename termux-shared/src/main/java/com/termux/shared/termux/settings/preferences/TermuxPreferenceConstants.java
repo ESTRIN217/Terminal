@@ -195,9 +195,9 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_TERMINAL_IMAGES = true;
 
         /**
-         * Defines the key for whether terminal and More-menu links open in the in-app
-         * GeckoView browser tab (spec 022, RF-4/RF-5). Default on; "off" keeps the
-         * previous system ACTION_VIEW behavior.
+         * Defines the key for whether terminal and More-menu links open in a custom
+         * tab of the system browser (spec 025). Default on; "off" keeps the previous
+         * system ACTION_VIEW behavior.
          */
         public static final String KEY_LINKS_INTERNAL_BROWSER = "links_internal_browser";
         public static final boolean DEFAULT_VALUE_LINKS_INTERNAL_BROWSER = true;

@@ -28,10 +28,9 @@ xz = "1.10"
 termuxAmLibrary = "v2.0.0"
 coil = "3.6.3"
 
-# Spec 022: motor GeckoView (release arm64-v8a, pin aprobado en spec.md RF-12;
-# verificado contra maven.mozilla.org el 2026-10-28). Pin textual EXACTO, nunca
-# rangos dinámicos (RF-12).
-geckoview = "159.0.20261022150525"
+# Spec 025: androidx.browser — cliente oficial de Custom Tabs (~150 KB). Reemplaza
+# al motor GeckoView (spec 022 revertida). Versión exacta, nunca rangos.
+browser = "1.10.0"
 
 # Desugaring
 desugarJdkLibs = "2.1.5"
@@ -82,9 +81,9 @@ termux-am-library = { group = "com.termux", name = "termux-am-library", version.
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
 
-# Spec 022: navegadores internas (motor self-contained; artefacto arm64-v8a del
-# fork arm64-only — el universal de 232 MiB queda PROHIBIDO, RNF-1)
-geckoview = { group = "org.mozilla.geckoview", name = "geckoview-arm64-v8a", version.ref = "geckoview" }
+# Spec 025: pestañas personalizadas del navegador del sistema (reemplaza el
+# motor GeckoView de la spec 022)
+browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
 
 # Desugaring
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugarJdkLibs" }

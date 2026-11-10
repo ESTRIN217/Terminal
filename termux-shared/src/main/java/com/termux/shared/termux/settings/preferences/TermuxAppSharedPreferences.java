@@ -317,19 +317,19 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * Whether terminal and More-menu links open in the in-app GeckoView browser tab
-     * (spec 022). Default on; false keeps the previous external ACTION_VIEW behavior.
+     * Whether terminal and More-menu links open in a custom tab of the system
+     * browser (spec 025). Default on; false keeps the external ACTION_VIEW behavior.
      *
-     * @return {@code true} if links open inside the app.
+     * @return {@code true} if links open in a custom tab
      */
     public boolean isLinksInternalBrowserEnabled() {
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_LINKS_INTERNAL_BROWSER, TERMUX_APP.DEFAULT_VALUE_LINKS_INTERNAL_BROWSER);
     }
 
     /**
-     * Persist the in-app browser link routing switch (spec 022).
+     * Persist the custom tab link routing switch (spec 025).
      *
-     * @param value whether links open inside the app
+     * @param value whether links open in a custom tab of the system browser
      */
     public void setLinksInternalBrowserEnabled(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_LINKS_INTERNAL_BROWSER, value, false);
