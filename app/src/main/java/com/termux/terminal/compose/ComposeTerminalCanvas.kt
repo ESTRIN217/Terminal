@@ -44,7 +44,10 @@ import com.termux.shared.interact.ShareUtils
 import com.termux.shared.logger.Logger
 import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties
 import com.termux.shared.view.KeyboardUtils
+import com.termux.terminal.CursorCellBounds
+import com.termux.terminal.FeatureScanGate
 import com.termux.terminal.KittyPlacementGeometry
+import com.termux.terminal.RenderMetrics
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalUrlScanner
@@ -154,6 +157,9 @@ internal fun ComposeTerminalCanvas(
     // Repaint tick bumped on every emulator screen update (see ComposeTerminalSessionClient).
     // Read during composition so each tick recomposes and repaints this session only.
     var frameTick by remember(session) { mutableIntStateOf(0) }
+    // Spec 027: a separate tick for blink phases, so the draw scope can tell a blink-driven
+    // repaint (cursor cell only) from an output-driven one (full frame).
+    var blinkTick by remember(session) { mutableIntStateOf(0) }
     // Scroll-counter rows captured by the session client for this update (before the hidden
     // input view clears the counter). Drives the selection up-shift when new output scrolls
     // the screen while selecting.
@@ -183,11 +189,13 @@ internal fun ComposeTerminalCanvas(
     LaunchedEffect(session, blinkEnabled, blinkRate) {
         if (!blinkEnabled) {
             blinkOn = true
+            frameTick++ // spec 027 RF-2: single full redraw restoring the cell
             return@LaunchedEffect
         }
         while (true) {
             delay(blinkRate.toLong())
             blinkOn = !blinkOn
+            blinkTick++
         }
     }
     // Input re-shows the cursor immediately (legacy setCursorBlinkState(true) from
@@ -746,6 +754,9 @@ internal fun ComposeTerminalCanvas(
         frameTick
         @Suppress("UNUSED_EXPRESSION")
         geometryTick
+        @Suppress("UNUSED_EXPRESSION")
+        blinkTick
+        // Spec 027 reverted on device: the cell-only path clears the Compose canvas too.
         // The draw size is what the pane actually got: 0x0 means the pane's node tree measured
         // to nothing (no Compose renderer can paint then), a real size with a missing grid means
         // the hidden view never derived one.
@@ -913,20 +924,42 @@ private fun renderComposeFrame(
     hyperlinksEnabled: Boolean = true,
     imagesEnabled: Boolean = true,
     imagePainter: TerminalImagePainter = TerminalImagePainter(),
-    urlScanner: TerminalUrlScanner = TerminalUrlScanner()
+    urlScanner: TerminalUrlScanner = TerminalUrlScanner(),
+    cursorOnly: Boolean = false
 ) {
     val colors = emulator.mColors.mCurrentColors
     val reverseVideo = emulator.isReverseVideo
-    canvas.drawColor(colors[TextStyle.COLOR_INDEX_BACKGROUND])
-    if (reverseVideo) canvas.drawColor(colors[TextStyle.COLOR_INDEX_FOREGROUND])
+    val featureScanGate = FeatureScanGate()
 
     val rows = emulator.mRows
     val columns = emulator.mColumns
     val cursorCol = emulator.cursorCol
     val cursorRow = emulator.cursorRow
+    val screen = emulator.screen
+
+    val cell = if (cursorOnly) {
+        val line = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(cursorRow))
+        var cp = if (line != null && cursorCol in 0 until line.spaceUsed) line.mText[cursorCol].code else -1
+        if (cp >= 0 && Character.isHighSurrogate(cp.toChar()) && cursorCol + 1 < line!!.spaceUsed)
+            cp = Character.toCodePoint(line.mText[cursorCol], line.mText[cursorCol + 1])
+        val wcWidth = if (cp >= 0) maxOf(1, WcWidth.width(cp)) else 1
+        CursorCellBounds.forCursor(cursorCol, cursorRow, topRow, rows, columns,
+            metrics.fontWidth.toInt(), metrics.lineSpacing.toFloat(),
+            metrics.lineSpacingAndAscent.toFloat() - metrics.lineSpacing, wcWidth)
+    } else null
+    val clipped = cell?.isOnScreen == true
+    if (clipped) {
+        canvas.save()
+        canvas.clipRect(cell!!.left(), cell.top(), cell.right(), cell.bottom())
+    }
+
+    if (!cursorOnly) {
+        canvas.drawColor(colors[TextStyle.COLOR_INDEX_BACKGROUND])
+        if (reverseVideo) canvas.drawColor(colors[TextStyle.COLOR_INDEX_FOREGROUND])
+    }
+
     val cursorVisible = cursorVisibleOverride ?: emulator.shouldCursorBeVisible()
     val cursorStyle = emulator.cursorStyle
-    val screen = emulator.screen
     val defaultBackground = colors[TextStyle.COLOR_INDEX_BACKGROUND]
 
     // Per-frame scratch: the width-mismatch probe, the resolved colors of the run/cell
@@ -973,10 +1006,12 @@ private fun renderComposeFrame(
         colorsBuffer, colors, defaultBackground, reverseVideo
     )
 
-    var heightOffset = metrics.lineSpacingAndAscent.toFloat()
+    var heightOffset = metrics.lineSpacingAndAscent.toFloat() +
+        (if (clipped) (cell!!.rowToRender() - topRow) * metrics.lineSpacing else 0)
     // Per-row inheritance state for unicode-placeholder cells (reset per logical line).
     val placeholderState = com.termux.terminal.KittyPlaceholderDecoder.RowState()
     for (row in 0 until rows) {
+        if (cursorOnly && (!clipped || topRow + row != cell!!.rowToRender())) continue
         heightOffset += metrics.lineSpacing
         val externalRow = topRow + row
         val cursorX = if (externalRow == cursorRow && cursorVisible) cursorCol else -1
@@ -987,7 +1022,7 @@ private fun renderComposeFrame(
         skipCells.clear()
         skipBackgroundCells.clear()
         var pendingPlaceholders: List<Pair<Int, com.termux.terminal.KittyPlaceholderDecoder.Target>>? = null
-        if (imagesEnabled) {
+        if (featureScanGate.scanPlacements(imagesEnabled, RenderMetrics.INSTANCE)) {
             // The placement holding the cell decides what the glyph pass does with it (RF-21):
             // z>=0 covers the cell, so neither glyph nor background may be painted (the image
             // pass paints both); z<0 stays under the glyph, so only the cell background must be
@@ -1027,7 +1062,7 @@ private fun renderComposeFrame(
         // column ranges flattened as a boolean[columns], allocated only when the row carries
         // spans at all (most rows have none).
         var insideUrlColumns: BooleanArray? = null
-        if (hyperlinksEnabled) {
+        if (featureScanGate.scanUrls(hyperlinksEnabled, RenderMetrics.INSTANCE)) {
             val entry = urlScanner.entryFor(screen, externalRow)
             if (entry != null && entry.mSpans.isNotEmpty()) {
                 val columnsBuffer = BooleanArray(columns)
@@ -1067,6 +1102,7 @@ private fun renderComposeFrame(
             }
         }
     }
+    if (clipped) canvas.restore()
 }
 
 /**

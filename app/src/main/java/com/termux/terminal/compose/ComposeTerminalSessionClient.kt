@@ -2,7 +2,9 @@ package com.termux.terminal.compose
 
 import com.termux.shared.interact.ShareUtils
 import com.termux.shared.termux.terminal.TermuxTerminalSessionClientBase
+import com.termux.terminal.FrameUpdateAggregator
 import com.termux.terminal.TerminalSession
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * [TermuxTerminalSessionClientBase] implementation for the Compose UI.
@@ -17,16 +19,32 @@ class ComposeTerminalSessionClient(
     private val mOnRemoveSession: (TerminalSession) -> Unit
 ) : TermuxTerminalSessionClientBase() {
 
+    private val mFrameAggregators = ConcurrentHashMap<String, FrameUpdateAggregator>()
+
     override fun onTextChanged(changedSession: TerminalSession) {
         // Capture the emulator scroll count BEFORE the hidden input view updates: its own
         // onScreenUpdated() clears the shared emulator counter, but the Compose canvas needs
         // the rows scrolled by this update to shift a text selection on new output.
         val scrollCount = changedSession.emulator?.scrollCounter ?: 0
-        // Repaint the composed view rendering this session, whether it is the focused
-        // pane or a secondary pane of a split view.
+        // Keep the view's own scrolling/selection bookkeeping on every chunk.
         TerminalViewRegistry.getViewForSession(changedSession)?.onScreenUpdated()
-        // Repaint the experimental Compose Canvas when it renders this session.
-        TerminalViewRegistry.notifyFrameChanged(changedSession, scrollCount)
+        // Publish at most one Compose frame per animation cycle. The scroll counts of the
+        // suppressed chunks are accumulated so the canvas never loses a selection shift.
+        requestComposeFrame(changedSession, scrollCount)
+    }
+
+    private fun requestComposeFrame(session: TerminalSession, scrollCount: Int) {
+        val aggregator = mFrameAggregators.getOrPut(session.mHandle) { FrameUpdateAggregator(true) }
+        if (!aggregator.onUpdate(scrollCount)) return
+
+        val view = TerminalViewRegistry.getViewForSession(session)
+        if (view == null) {
+            TerminalViewRegistry.notifyFrameChanged(session, aggregator.consumePendingScrollCount())
+            return
+        }
+        view.postOnAnimation {
+            TerminalViewRegistry.notifyFrameChanged(session, aggregator.consumePendingScrollCount())
+        }
     }
 
     override fun onTitleChanged(updatedSession: TerminalSession) {
@@ -34,6 +52,7 @@ class ComposeTerminalSessionClient(
     }
 
     override fun onSessionFinished(finishedSession: TerminalSession) {
+        mFrameAggregators.remove(finishedSession.mHandle)
         // A clean exit (0) or Ctrl+C (130) removes the session right away.
         val exitCode = finishedSession.exitStatus
         if (exitCode == 0 || exitCode == 130) {
@@ -55,6 +74,6 @@ class ComposeTerminalSessionClient(
     override fun onColorsChanged(changedSession: TerminalSession) {
         val scrollCount = changedSession.emulator?.scrollCounter ?: 0
         TerminalViewRegistry.getViewForSession(changedSession)?.onScreenUpdated()
-        TerminalViewRegistry.notifyFrameChanged(changedSession, scrollCount)
+        requestComposeFrame(changedSession, scrollCount)
     }
 }

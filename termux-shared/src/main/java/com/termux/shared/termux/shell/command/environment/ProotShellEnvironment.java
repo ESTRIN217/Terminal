@@ -16,12 +16,15 @@ import com.termux.shared.termux.proot.GpuDetectionLibrary;
 import com.termux.shared.termux.proot.LlvmpipeThreadsLibrary;
 import com.termux.shared.termux.proot.VirglLibrary;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.terminal.RenderMetrics;
+import com.termux.terminal.StartupCache;
 
 import java.nio.charset.Charset;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
@@ -38,6 +41,11 @@ import java.util.TimeZone;
 public class ProotShellEnvironment extends AndroidShellEnvironment {
 
     private static final String LOG_TAG = "ProotShellEnvironment";
+
+    /** Spec 026 RF-7: immutable install artifacts are probed once per process. */
+    private static final StartupCache sLinkfixCache = new StartupCache();
+    private static volatile Boolean sLinkfixInstalled;
+    private static final ConcurrentHashMap<String, Boolean> sGuestTimeZoneResults = new ConcurrentHashMap<>();
 
     /** Environment variable for the bundled proot temp dir (extracted loader). */
     public static final String ENV_PROOT_TMP_DIR = "PROOT_TMP_DIR";
@@ -364,8 +372,22 @@ public class ProotShellEnvironment extends AndroidShellEnvironment {
      * @return Returns {@code true} if the shim file exists on the host.
      */
     public static boolean isLinkfixInstalledOnHost() {
-        return new File(TermuxConstants.DEBIAN_ROOTFS_DIR_PATH
-            + TermuxConstants.LINKFIX_GUEST_SO_PATH).isFile();
+        if (sLinkfixCache.shouldProbe()) {
+            sLinkfixInstalled = new File(TermuxConstants.DEBIAN_ROOTFS_DIR_PATH
+                + TermuxConstants.LINKFIX_GUEST_SO_PATH).isFile();
+            RenderMetrics.INSTANCE.onStartupProbe();
+        }
+        return Boolean.TRUE.equals(sLinkfixInstalled);
+    }
+
+    /**
+     * Clear the cached results of {@link #isLinkfixInstalledOnHost()} and
+     * {@link #isGuestTimeZoneAvailable(String)} after a rootfs replacement.
+     */
+    public static void invalidateStartupCaches() {
+        sLinkfixCache.reset();
+        sLinkfixInstalled = null;
+        sGuestTimeZoneResults.clear();
     }
 
     /**
@@ -381,7 +403,12 @@ public class ProotShellEnvironment extends AndroidShellEnvironment {
      * @return Returns {@code true} if the zonefile exists in the guest rootfs.
      */
     public static boolean isGuestTimeZoneAvailable(@NonNull String timeZoneId) {
-        return isGuestTimeZoneAvailable(TermuxConstants.DEBIAN_ROOTFS_DIR_PATH, timeZoneId);
+        Boolean cached = sGuestTimeZoneResults.get(timeZoneId);
+        if (cached != null) return cached;
+        RenderMetrics.INSTANCE.onStartupProbe();
+        boolean available = isGuestTimeZoneAvailable(TermuxConstants.DEBIAN_ROOTFS_DIR_PATH, timeZoneId);
+        sGuestTimeZoneResults.put(timeZoneId, available);
+        return available;
     }
 
     /**

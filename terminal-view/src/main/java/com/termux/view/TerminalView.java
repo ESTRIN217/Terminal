@@ -40,6 +40,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import com.termux.terminal.KeyHandler;
+import com.termux.terminal.RenderMetrics;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.textselection.TextSelectionCursorController;
@@ -54,6 +55,7 @@ public final class TerminalView extends View {
     public TerminalSession mTermSession;
     /** Our terminal emulator whose session is {@link #mTermSession}. */
     public TerminalEmulator mEmulator;
+
 
     public TerminalRenderer mRenderer;
     /** Whether OSC 8 hyperlink tap-to-open and underlines are enabled. */
@@ -510,7 +512,9 @@ public final class TerminalView extends View {
 
         mEmulator.clearScrollCounter();
 
-        invalidate();
+        // Align the repaint with vsync: several output chunks arriving in the same frame
+        // collapse into a single traversal instead of one draw per chunk (spec 026 RF-2).
+        postInvalidateOnAnimation();
         if (mAccessibilityEnabled) setContentDescription(getText());
     }
 
@@ -1138,7 +1142,12 @@ public final class TerminalView extends View {
                 mTextSelectionCursorController.getSelectors(sel);
             }
 
+            // Device test (Infinix X6525, 2026-11-24): partial invalidation of the cursor cell
+            // clears the rest of the view, so the cell-only path is kept dormant in
+            // TerminalRenderer but never wired here. Always repaint the full grid (spec 027
+            // revert; see spec.md "Revertido en dispositivo").
             mRenderer.render(mEmulator, canvas, mTopRow, sel[0], sel[1], sel[2], sel[3]);
+            RenderMetrics.INSTANCE.onFullRedraw();
 
             // render the text selection handles
             renderTextSelection();
@@ -1453,7 +1462,8 @@ public final class TerminalView extends View {
                     mCursorVisible = !mCursorVisible;
                     //mClient.logVerbose(LOG_TAG, "Toggling cursor blink state to " + mCursorVisible);
                     mEmulator.setCursorBlinkState(mCursorVisible);
-                    invalidate();
+                    // Spec 027 reverted on device: a full invalidation is the only safe path.
+                    postInvalidateOnAnimation();
                 }
             } finally {
                 // Recall the Runnable after mBlinkRate milliseconds to toggle the blink state

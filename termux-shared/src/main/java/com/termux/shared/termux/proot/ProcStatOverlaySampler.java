@@ -14,6 +14,8 @@ import com.termux.shared.errors.Error;
 import com.termux.shared.file.FileUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.terminal.RenderMetrics;
+import com.termux.terminal.StartupGuard;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -145,6 +147,8 @@ public final class ProcStatOverlaySampler {
     private static ProcStatOverlaySampler sSampler;
     /** Count of active proot sessions requesting the overlay (service-managed). */
     private static int sOverlaySessionCount = 0;
+    /** Spec 026 RF-8: whether a consumer can be reading the snapshots right now. */
+    private static volatile boolean sConsumerVisible;
 
     /** App context needed for {@code ActivityManager} (device wake-up storage-safe: app context). */
     @Nullable
@@ -450,21 +454,46 @@ public final class ProcStatOverlaySampler {
         }
     }
 
-    private void startExecutor() {        mExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+    /**
+     * Set whether a consumer of the overlay snapshots is visible, so the sampling period can
+     * switch between the active and idle values (spec 026 RF-8).
+     *
+     * @param visible Whether at least one proot session can be reading the snapshots.
+     */
+    public static void setConsumerVisible(boolean visible) {
+        sConsumerVisible = visible;
+    }
+
+    private void startExecutor() {
+        mExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "proc-stat-overlay-sampler");
             thread.setDaemon(true);
             thread.setPriority(Thread.MIN_PRIORITY);
             return thread;
         });
-        mFuture = mExecutor.scheduleWithFixedDelay(this::sampleOnceSafely,
-            SAMPLE_PERIOD_MS, SAMPLE_PERIOD_MS, TimeUnit.MILLISECONDS);
+        scheduleNextTick(0);
+    }
+
+    /** Schedule one tick, then reschedule using the period for the current consumer state. */
+    private void scheduleNextTick(long delayMs) {
+        final ScheduledExecutorService executor = mExecutor;
+        if (executor == null) return;
+        mFuture = executor.schedule(() -> {
+            sampleOnceSafely();
+            RenderMetrics.INSTANCE.onSamplerTick();
+            long now = SystemClock.uptimeMillis();
+            long nextAt = StartupGuard.nextSampleAtMs(sConsumerVisible, now);
+            scheduleNextTick(Math.max(0, nextAt - SystemClock.uptimeMillis()));
+        }, delayMs, TimeUnit.MILLISECONDS);
     }
 
     private void stopExecutor() {
-        if (mFuture != null) mFuture.cancel(false);
-        if (mExecutor != null) mExecutor.shutdown();
-        mExecutor = null;
+        ScheduledFuture<?> future = mFuture;
+        ScheduledExecutorService executor = mExecutor;
         mFuture = null;
+        mExecutor = null;
+        if (future != null) future.cancel(false);
+        if (executor != null) executor.shutdown();
     }
 
     /** Tick: sample the sources, advance bookkeeping and rewrite the snapshots (RF-2). */

@@ -664,6 +664,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             procOverlayIssued = procOverlayBinds != null && !procOverlayBinds.isEmpty();
             if (procOverlayIssued) {
                 mProotOverlaySessionCount++;
+                ProcStatOverlaySampler.setConsumerVisible(true);
                 Logger.logDebug(LOG_TAG, "Proc stat overlay issued (" + procOverlayBinds.size()
                     + " bind(s)); active overlay sessions: " + mProotOverlaySessionCount);
             }
@@ -763,6 +764,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         if (mProotOverlaySessionCount <= 0) return;
         mProotOverlaySessionCount--;
         ProcStatOverlaySampler.onProotSessionRemoved();
+        if (mProotOverlaySessionCount == 0)
+            ProcStatOverlaySampler.setConsumerVisible(false);
         Logger.logDebug(LOG_TAG, "Proc stat overlay released; active overlay sessions: "
             + mProotOverlaySessionCount);
     }

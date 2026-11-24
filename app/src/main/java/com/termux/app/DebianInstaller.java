@@ -8,6 +8,8 @@ import com.termux.shared.file.FileUtils;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.shell.command.environment.ProotShellEnvironment;
+import com.termux.terminal.RenderMetrics;
+import com.termux.terminal.StartupCache;
 
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry;
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
@@ -37,6 +39,9 @@ import java.security.MessageDigest;
 final class DebianInstaller {
 
     private static final String LOG_TAG = "DebianInstaller";
+
+    /** Spec 026 RF-6: verification runs once per process and again after a rootfs upgrade. */
+    private static final StartupCache sStartupCache = new StartupCache();
 
     /** Installation phases reported to {@link Listener#onProgress(Phase, long, long)}. */
     enum Phase {
@@ -224,6 +229,7 @@ final class DebianInstaller {
                 return;
             }
             FileUtils.deleteFile("debian tarball", tarball.getAbsolutePath(), true);
+            noteRootfsChanged();
 
             if (!isInstalled()) {
                 reportError(new Error("Debian installation finished but \"" + TermuxConstants.DEBIAN_ROOTFS_DIR_PATH + "/bin/bash\" is missing."));
@@ -1165,6 +1171,14 @@ final class DebianInstaller {
     }
 
     /**
+     * Invalidate the startup caches after the rootfs was replaced by a new install.
+     */
+    static void noteRootfsChanged() {
+        sStartupCache.noteRootfsChanged();
+        ProotShellEnvironment.invalidateStartupCaches();
+    }
+
+    /**
      * Repair permissions of an already-installed rootfs in place.
      *
      * <p>Installs extracted before mode preservation shipped with
@@ -1182,6 +1196,11 @@ final class DebianInstaller {
         if (!isInstalled())
             return new Error("No usable Debian rootfs installed at \"" + TermuxConstants.DEBIAN_ROOTFS_DIR_PATH + "\".");
         File root = new File(TermuxConstants.DEBIAN_ROOTFS_DIR_PATH);
+        // Spec 026 RF-6: the byte-by-byte checks are idempotent but costly; open every tab
+        // after the first one in this process skips them. A rootfs upgrade resets the cache.
+        if (!sStartupCache.shouldVerify(root.lastModified()))
+            return null;
+        RenderMetrics.INSTANCE.onRootfsVerification();
         if (linkfixNeedsRefresh(context,
             new File(root, TermuxConstants.LINKFIX_GUEST_SO_PATH.substring(1)))) {
             Error error = installLinkfixToRootfs(context, root);

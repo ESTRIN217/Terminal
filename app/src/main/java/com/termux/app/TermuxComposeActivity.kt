@@ -10,7 +10,10 @@ import android.content.ServiceConnection
 import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -63,6 +66,9 @@ import com.termux.shared.termux.shell.command.environment.ProotShellEnvironment
 import com.termux.shared.termux.shell.command.runner.terminal.TermuxSession
 import com.termux.shared.termux.theme.TermuxThemeUtils
 import com.termux.shared.view.KeyboardUtils
+import com.termux.BuildConfig
+import com.termux.terminal.DiagnosticsDumper
+import com.termux.terminal.RenderMetrics
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.compose.ComposeTerminalSessionClient
 import com.termux.terminal.compose.ComposeTerminalViewClient
@@ -152,6 +158,17 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     private var mIsVisible = false
     private var mIsActivityRecreated = false
 
+    /** Spec 026 RF-1: periodic logcat dump of the diagnostic counters, debug builds only. */
+    private val mDiagnosticsDumper = DiagnosticsDumper(10_000L)
+    private var mDiagnosticsHandler: Handler? = null
+    private val mDiagnosticsRunnable = object : Runnable {
+        override fun run() {
+            if (mDiagnosticsDumper.shouldDump(SystemClock.uptimeMillis()))
+                Logger.logDebug(LOG_TAG, "RenderMetrics: " + RenderMetrics.INSTANCE.dumpAndReset())
+            mDiagnosticsHandler?.postDelayed(this, 10_000L)
+        }
+    }
+
     /** Compose state mirror of the keep-screen-on preference so the menu checkmark updates. */
     private var mIsKeepScreenOnEnabled by mutableStateOf(false)
 
@@ -213,6 +230,12 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
         enableEdgeToEdge()
 
         Logger.logDebug(LOG_TAG, "onCreate")
+
+        if (BuildConfig.DEBUG) {
+            RenderMetrics.INSTANCE.setEnabled(true)
+            mDiagnosticsHandler = Handler(Looper.getMainLooper())
+            mDiagnosticsHandler?.postDelayed(mDiagnosticsRunnable, 10_000L)
+        }
 
         mIsActivityRecreated = savedInstanceState?.getBoolean("activity_recreated", false) ?: false
 
@@ -548,6 +571,10 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     override fun onDestroy() {
         super.onDestroy()
         Logger.logDebug(LOG_TAG, "onDestroy")
+
+        mDiagnosticsHandler?.removeCallbacks(mDiagnosticsRunnable)
+        mDiagnosticsHandler = null
+        RenderMetrics.INSTANCE.setEnabled(false)
 
         mTermuxService?.unsetComposeTerminalSessionClient()
         mTermuxService = null

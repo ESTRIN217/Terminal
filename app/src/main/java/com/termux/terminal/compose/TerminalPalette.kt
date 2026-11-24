@@ -27,6 +27,28 @@ data class TerminalPalette(
     val cursor: Int,
     val scheme: IntArray? = null
 ) {
+
+    // The generated data-class equals() uses Intrinsics.areEqual(Object, Object), which compares
+    // an IntArray by identity. fromTheme() clones the scheme on every composition, so callers
+    // would otherwise reapply the palette and invalidate the terminal on every recomposition.
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is TerminalPalette) return false
+        return background == other.background &&
+            foreground == other.foreground &&
+            cursor == other.cursor &&
+            (scheme === other.scheme ||
+                (scheme != null && other.scheme != null && scheme.contentEquals(other.scheme)))
+    }
+
+    override fun hashCode(): Int {
+        var result = background
+        result = 31 * result + foreground
+        result = 31 * result + cursor
+        result = 31 * result + (scheme?.contentHashCode() ?: 0)
+        return result
+    }
+
     companion object {
 
         /** Backgrounds perceived darker than this threshold get a white cursor. */

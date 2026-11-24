@@ -8,9 +8,12 @@ import android.graphics.PorterDuff;
 import android.graphics.Typeface;
 import android.util.LruCache;
 
+import com.termux.terminal.CursorCellBounds;
+import com.termux.terminal.FeatureScanGate;
 import com.termux.terminal.KittyPlaceholderDecoder;
 import com.termux.terminal.KittyPlacementGeometry;
 import com.termux.terminal.KittyVirtualPlacement;
+import com.termux.terminal.RenderMetrics;
 import com.termux.terminal.TerminalUrlScanner;
 import com.termux.terminal.TerminalBuffer;
 import com.termux.terminal.TerminalEmulator;
@@ -35,6 +38,8 @@ public final class TerminalRenderer {
     private boolean mHyperlinksEnabled = true;
     /** Whether inline images (OSC 1337 / kitty) are painted. */
     private boolean mImagesEnabled = true;
+    /** Preference gates for the two per-row scans, recorded in the diagnostics sink. */
+    private final FeatureScanGate mFeatureScanGate = new FeatureScanGate();
     /** Decoded bitmap cache keyed by registry id; entries dropped when the registry evicts. */
     private final LruCache<Integer, CachedImageBitmap> mImageBitmaps = new LruCache<>(16);
     /** Shared painter of placement strips; the Compose canvas paints with the same class (RNF-4). */
@@ -198,6 +203,17 @@ public final class TerminalRenderer {
     /** Render the terminal to a canvas with at a specified row scroll, and an optional rectangular selection. */
     public final void render(TerminalEmulator mEmulator, Canvas canvas, int topRow,
                              int selectionY1, int selectionY2, int selectionX1, int selectionX2) {
+        render(mEmulator, canvas, topRow, selectionY1, selectionY2, selectionX1, selectionX2, false);
+    }
+
+    /**
+     * Render the whole grid, or only the cursor cell when {@code cursorOnly} is set (spec 027
+     * RF-1/RF-2). In cell mode the canvas is clipped to the shared {@link CursorCellBounds} and
+     * only the cursor's row is processed, so a blink no longer repaints the screen.
+     */
+    public final void render(TerminalEmulator mEmulator, Canvas canvas, int topRow,
+                             int selectionY1, int selectionY2, int selectionX1, int selectionX2,
+                             boolean cursorOnly) {
         final boolean reverseVideo = mEmulator.isReverseVideo();
         final int endRow = topRow + mEmulator.mRows;
         final int columns = mEmulator.mColumns;
@@ -208,14 +224,27 @@ public final class TerminalRenderer {
         final int[] palette = mEmulator.mColors.mCurrentColors;
         final int cursorShape = mEmulator.getCursorStyle();
 
-        if (reverseVideo)
-            canvas.drawColor(palette[TextStyle.COLOR_INDEX_FOREGROUND], PorterDuff.Mode.SRC);
+        final CursorCellBounds cell = cursorOnly
+            ? CursorCellBounds.forCursor(cursorCol, cursorRow, topRow, mEmulator.mRows, columns,
+                (int) mFontWidth, mFontLineSpacing, mFontLineSpacingAndAscent - mFontLineSpacing,
+                cursorGlyphWidth(screen, cursorRow, cursorCol))
+            : null;
+        final boolean clipped = cell != null && cell.isOnScreen();
+        if (clipped) {
+            canvas.save();
+            canvas.clipRect(cell.left(), cell.top(), cell.right(), cell.bottom());
+        }
+        try {
+            if (reverseVideo && !cursorOnly)
+                canvas.drawColor(palette[TextStyle.COLOR_INDEX_FOREGROUND], PorterDuff.Mode.SRC);
 
-        if (mImagesEnabled && mUnresolvedColumns.length < columns) mUnresolvedColumns = new int[columns];
+            if (mImagesEnabled && mUnresolvedColumns.length < columns) mUnresolvedColumns = new int[columns];
 
-        float heightOffset = mFontLineSpacingAndAscent;
-        for (int row = topRow; row < endRow; row++) {
-            heightOffset += mFontLineSpacing;
+            float heightOffset = mFontLineSpacingAndAscent
+                + (clipped ? (cell.rowToRender() - topRow) * mFontLineSpacing : 0f);
+            for (int row = topRow; row < endRow; row++) {
+                if (cursorOnly && (!clipped || row != cell.rowToRender())) continue;
+                heightOffset += mFontLineSpacing;
 
             final int cursorX = (row == cursorRow && cursorVisible) ? cursorCol : -1;
             int selx1 = -1, selx2 = -1;
@@ -231,7 +260,7 @@ public final class TerminalRenderer {
             java.util.HashSet<Integer> skipCells = null;
             java.util.HashSet<Integer> skipBackgroundCells = null;
             java.util.ArrayList<int[]> pendingPlaceholders = null;
-            if (mImagesEnabled) {
+            if (mFeatureScanGate.scanPlacements(mImagesEnabled, RenderMetrics.INSTANCE)) {
                 skipCells = new java.util.HashSet<>();
                 skipBackgroundCells = new java.util.HashSet<>();
                 pendingPlaceholders = new java.util.ArrayList<>();
@@ -278,7 +307,7 @@ public final class TerminalRenderer {
             // the columns from the scanner's cached entry, allocated only when the row
             // carries spans at all (most rows have none; RNF-1 keeps the cost to a hash).
             boolean[] insideUrl = null;
-            if (mHyperlinksEnabled) {
+            if (mFeatureScanGate.scanUrls(mHyperlinksEnabled, RenderMetrics.INSTANCE)) {
                 TerminalUrlScanner.LogicalLineEntry entry = mUrlScanner.entryFor(screen, row);
                 if (entry != null && entry.mSpans.length > 0) {
                     insideUrl = new boolean[columns];
@@ -430,6 +459,19 @@ public final class TerminalRenderer {
                 }
             }
         }
+        } finally {
+            if (clipped) canvas.restore();
+        }
+    }
+
+    /** Display width of the glyph under the cursor, for the cell clip rectangle. */
+    private static int cursorGlyphWidth(TerminalBuffer screen, int row, int col) {
+        TerminalRow line = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
+        if (line == null || col < 0 || col >= line.getSpaceUsed()) return 1;
+        int codePoint = line.mText[col];
+        if (Character.isHighSurrogate((char) codePoint) && col + 1 < line.getSpaceUsed())
+            codePoint = Character.toCodePoint((char) codePoint, (char) line.mText[col + 1]);
+        return Math.max(1, WcWidth.width(codePoint));
     }
 
     /**

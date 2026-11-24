@@ -33,6 +33,10 @@ public final class TerminalSession extends TerminalOutput {
     private static final int MSG_NEW_INPUT = 1;
     private static final int MSG_PROCESS_EXITED = 4;
 
+    /** Size of the pty read buffer and the user-input queue (spec 026 RF-9). */
+    static final int PTY_READ_BUFFER_SIZE = 16 * 1024;
+    static final int PTY_INPUT_QUEUE_SIZE = 16 * 1024;
+
     public final String mHandle = UUID.randomUUID().toString();
 
     TerminalEmulator mEmulator;
@@ -46,7 +50,7 @@ public final class TerminalSession extends TerminalOutput {
      * A queue written to from the main thread due to user interaction, and read by another thread which forwards by
      * writing to the {@link #mTerminalFileDescriptor}.
      */
-    final ByteQueue mTerminalToProcessIOQueue = new ByteQueue(4096);
+    final ByteQueue mTerminalToProcessIOQueue = new ByteQueue(PTY_INPUT_QUEUE_SIZE);
     /** Buffer to write translate code points into utf8 before writing to mTerminalToProcessIOQueue */
     private final byte[] mUtf8InputBuffer = new byte[5];
 
@@ -163,12 +167,18 @@ public final class TerminalSession extends TerminalOutput {
             @Override
             public void run() {
                 try (InputStream termIn = new FileInputStream(terminalFileDescriptorWrapped)) {
-                    final byte[] buffer = new byte[4096];
+                    final byte[] buffer = new byte[PTY_READ_BUFFER_SIZE];
                     while (true) {
                         int read = termIn.read(buffer);
                         if (read == -1) return;
+                        RenderMetrics.INSTANCE.onOutputChunk();
                         if (!mProcessToTerminalIOQueue.write(buffer, 0, read)) return;
+                        // Collapse a burst into one pending wakeup. Removing the pending message
+                        // and posting a fresh one means the trailing chunk always has a wakeup,
+                        // so the main thread drains everything appended before its draw (RF-2).
+                        mMainThreadHandler.removeMessages(MSG_NEW_INPUT);
                         mMainThreadHandler.sendEmptyMessage(MSG_NEW_INPUT);
+                        RenderMetrics.INSTANCE.onPtyWakeup();
                     }
                 } catch (Exception e) {
                     // Ignore, just shutting down.
@@ -371,6 +381,7 @@ public final class TerminalSession extends TerminalOutput {
         public void handleMessage(Message msg) {
             int bytesRead = mProcessToTerminalIOQueue.read(mReceiveBuffer, false);
             if (bytesRead > 0) {
+                RenderMetrics.INSTANCE.onHandledUpdate();
                 mEmulator.append(mReceiveBuffer, bytesRead);
                 notifyScreenUpdate();
             }
