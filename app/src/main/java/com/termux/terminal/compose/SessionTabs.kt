@@ -21,13 +21,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.termux.R
 
+/** Fixed width of every session tab (spec 031, RF-1). */
+private val FixedTabWidth = 120.dp
+
 /**
  * A scrollable tab row for terminal sessions.
  *
  * @param sessions List of session UI models
  * @param activeSessionIndex Index of the currently active session
  * @param onSessionSelected Callback when a session tab is selected
- * @param onNewSessionClick Callback when the new session button is clicked
  * @param onCloseSessionClick Callback when a session close button is clicked
  * @param modifier Modifier to apply
  */
@@ -45,6 +47,7 @@ fun SessionTabs(
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         edgePadding = 0.dp,
+        minTabWidth = FixedTabWidth,
         indicator = {
                     SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(activeSessionIndex),
@@ -84,7 +87,7 @@ private fun SessionTab(
     Tab(
         selected = isSelected,
         onClick = onSelect,
-        modifier = modifier,
+        modifier = modifier.width(FixedTabWidth),
         text = {
             Row(
                 verticalAlignment = Alignment.CenterVertically
@@ -103,7 +106,10 @@ private fun SessionTab(
                     text = session.name.ifEmpty { session.title.ifEmpty { stringResource(R.string.application_name) } },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelMedium
+                    style = MaterialTheme.typography.labelMedium,
+                    // Take only the space left by the icon and the close button: without a
+                    // weight the text pushes the X outside the fixed 120dp tab (spec 031, RF-2).
+                    modifier = Modifier.weight(1f)
                 )
 
                 IconButton(
