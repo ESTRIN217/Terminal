@@ -45,6 +45,8 @@ fun FileManagerDrawerContent(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
+    // Spec 032 (RF-3): the host provides the scrolling container. Adding verticalScroll here
+    // nested it inside the global drawer's scrollable column and crashed on infinite height.
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.action_bookmarks),

@@ -107,6 +107,7 @@
     <string name="filemanager_confirm_delete">Delete?</string>
     <string name="filemanager_move_to_trash">Move %1$d item(s) to trash?</string>
     <string name="filemanager_moved_to_trash">Moved to trash</string>
+    <string name="filemanager_trash">Trash</string>
     <string name="filemanager_delete_failed">Delete failed</string>
     <string name="filemanager_broken_status">Status: broken (target not found)</string>
     <string name="filemanager_detail_path">Path: %1$s</string>

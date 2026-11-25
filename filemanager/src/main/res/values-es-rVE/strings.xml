@@ -107,6 +107,7 @@
     <string name="filemanager_confirm_delete">¿Eliminar?</string>
     <string name="filemanager_move_to_trash">¿Mover %1$d elemento(s) a la papelera?</string>
     <string name="filemanager_moved_to_trash">Movido a la papelera</string>
+    <string name="filemanager_trash">Papelera</string>
     <string name="filemanager_delete_failed">Error al eliminar</string>
     <string name="filemanager_broken_status">Estado: roto (destino no encontrado)</string>
     <string name="filemanager_detail_path">Ruta: %1$s</string>

@@ -126,6 +126,7 @@
     <string name="filemanager_confirm_delete">Excluir?</string>
     <string name="filemanager_move_to_trash">Mover %1$d item(ns) para a lixeira?</string>
     <string name="filemanager_moved_to_trash">Movido para a lixeira</string>
+    <string name="filemanager_trash">Lixeira</string>
     <string name="filemanager_delete_failed">Falha ao excluir</string>
     <string name="filemanager_broken_status">Estado: quebrado (destino não encontrado)</string>
     <string name="filemanager_detail_path">Caminho: %1$s</string>

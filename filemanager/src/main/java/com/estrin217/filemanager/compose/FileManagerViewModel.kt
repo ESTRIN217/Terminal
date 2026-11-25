@@ -261,13 +261,23 @@ class FileManagerViewModel(
     }
 
     fun bookmarkDirs(): List<Pair<String, File>> {
-        val list = mutableListOf<Pair<String, File>>()
         val debianHome = File(TermuxConstants.DEBIAN_GUEST_HOME_DIR_PATH)
-        if (debianHome.isDirectory) list.add("Home" to debianHome)
-        list.add("SDCard" to Environment.getExternalStorageDirectory())
-        list.add("Root" to File("/"))
-        return list
+        return FileManagerBookmarks.fixed(
+            homeDir = debianHome.takeIf { it.isDirectory },
+            sdCardDir = Environment.getExternalStorageDirectory(),
+            trashDir = trashDir(),
+            trashLabel = getApplication<Application>().getString(R.string.filemanager_trash)
+        )
     }
+
+    /**
+     * Directory used by "move to trash" and by the Papelera bookmark (spec 032, RF-2).
+     * Created on first use so opening an empty trash never lists a missing directory.
+     */
+    private fun trashDir(): File =
+        File(getApplication<Application>().cacheDir, "fm_trash").also {
+            if (!it.exists()) it.mkdirs()
+        }
 
     /** Loads the user favorites into drawer crumbs (label + path, RF-5). */
     private fun loadFavorites(): List<BreadcrumbPolicy.Crumb> =
@@ -932,8 +942,7 @@ class FileManagerViewModel(
     }
 
     private fun moveToTrash(file: File): File? {
-        val trashDir = File(getApplication<Application>().cacheDir, "fm_trash")
-        if (!trashDir.exists()) trashDir.mkdirs()
+        val trashDir = trashDir()
         var trashFile = File(trashDir, file.name)
         var i = 1
         while (trashFile.exists()) {

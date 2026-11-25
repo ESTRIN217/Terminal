@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -298,11 +299,19 @@ fun FileManagerScreen(
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
-                FileManagerDrawerContent(
-                    viewModel = viewModel,
-                    onEnsureStorageAccess = onEnsureStorageAccess,
-                    onCloseDrawer = { scope.launch { drawerState.close() } }
-                )
+                // Spec 032 (RF-3): the host owns the scroll container; FileManagerDrawerContent
+                // must not add one of its own (nested scrolls crash on infinite height).
+                Column(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    FileManagerDrawerContent(
+                        viewModel = viewModel,
+                        onEnsureStorageAccess = onEnsureStorageAccess,
+                        onCloseDrawer = { scope.launch { drawerState.close() } }
+                    )
+                }
             }
         }
     ) {

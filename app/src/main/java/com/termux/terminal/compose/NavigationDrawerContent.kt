@@ -2,10 +2,11 @@ package com.termux.terminal.compose
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -109,72 +110,79 @@ fun TermuxNavigationDrawer(
                         .fillMaxHeight()
                         .padding(16.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.application_name),
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    )
+                    // Spec 032 (RF-3/RF-4): only this upper area scrolls, so the two
+                    // bottom actions stay pinned regardless of the number of favorites.
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            text = stringResource(R.string.application_name),
+                            style = MaterialTheme.typography.headlineMedium,
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
 
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.title_activity_file_manager)) },
-                        selected = false,
-                        onClick = onFileManagerClick,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = stringResource(R.string.title_activity_file_manager)
-                            )
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                    )
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(R.string.title_activity_file_manager)) },
+                            selected = false,
+                            onClick = onFileManagerClick,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.Folder,
+                                    contentDescription = stringResource(R.string.title_activity_file_manager)
+                                )
+                            },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                        )
 
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.action_open_x11)) },
-                        selected = false,
-                        onClick = onX11Click,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.DesktopWindows,
-                                contentDescription = stringResource(R.string.action_open_x11)
-                            )
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                    )
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(R.string.action_open_x11)) },
+                            selected = false,
+                            onClick = onX11Click,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.DesktopWindows,
+                                    contentDescription = stringResource(R.string.action_open_x11)
+                                )
+                            },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                        )
 
-                    // Spec 025 (RF-5): the trailing "open browser" drawer action.
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.action_open_browser)) },
-                        selected = false,
-                        onClick = onOpenBrowserClick,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Public,
-                                contentDescription = stringResource(R.string.action_open_browser)
-                            )
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                    )
+                        // Spec 025 (RF-5): the trailing "open browser" drawer action.
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(R.string.action_open_browser)) },
+                            selected = false,
+                            onClick = onOpenBrowserClick,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.Public,
+                                    contentDescription = stringResource(R.string.action_open_browser)
+                                )
+                            },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                        )
 
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(R.string.action_open_settings)) },
-                        selected = false,
-                        onClick = onSettingsClick,
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Default.Settings,
-                                contentDescription = stringResource(R.string.action_open_settings)
-                            )
-                        },
-                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                    )
+                        NavigationDrawerItem(
+                            label = { Text(stringResource(R.string.action_open_settings)) },
+                            selected = false,
+                            onClick = onSettingsClick,
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = stringResource(R.string.action_open_settings)
+                                )
+                            },
+                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                        )
 
-                    // Spec 030: the focused FileManager tab contributes its bookmarks here
-                    // instead of mounting a second drawer of its own.
-                    if (bookmarks != null) {
-                        bookmarks()
+                        // Spec 030: the focused FileManager tab contributes its bookmarks here
+                        // instead of mounting a second drawer of its own.
+                        if (bookmarks != null) {
+                            bookmarks()
+                        }
+
                     }
-
-                    Spacer(modifier = Modifier.weight(1f))
 
                     NavigationDrawerItem(
                         label = { Text(stringResource(R.string.action_new_session)) },
