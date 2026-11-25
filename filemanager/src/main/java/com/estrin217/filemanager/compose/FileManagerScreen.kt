@@ -96,6 +96,7 @@ import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -131,6 +132,7 @@ import com.estrin217.filemanager.FileSortOption
 import com.estrin217.filemanager.ExtractionOutcome
 import com.estrin217.filemanager.R
 import com.termux.shared.termux.TermuxConstants
+
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.DateFormat
@@ -138,6 +140,35 @@ import java.text.SimpleDateFormat
 import java.util.Date
 
 private enum class DialogKind { NONE, NEW_FOLDER, NEW_FILE, NEW_SYMLINK, RENAME, DELETE, PROPERTIES, GO_TO, COMPRESS, EXTRACT_PASSWORD }
+
+/**
+ * Mounts a navigation drawer only when the screen owns it (spec 030, RF-4/RF-6).
+ *
+ * Keeping the `content` slot here avoids extracting the large Scaffold body of
+ * [FileManagerScreen] just to make the drawer optional.
+ *
+ * @param enabled Whether this screen owns a local bookmarks drawer
+ * @param drawerState State of the local drawer
+ * @param drawerContent Content of the local drawer
+ * @param content The screen content
+ */
+@Composable
+private fun OptionalDrawer(
+    enabled: Boolean,
+    drawerState: DrawerState,
+    drawerContent: @Composable () -> Unit,
+    content: @Composable () -> Unit
+) {
+    if (enabled) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            drawerContent = drawerContent,
+            content = content
+        )
+    } else {
+        content()
+    }
+}
 
 /**
  * Expressive file manager screen. Ports all `FileManagerActivity`
@@ -171,7 +202,13 @@ fun FileManagerScreen(
      * App-side "Run in terminal" for one file (spec 023, RF-1..RF-4); the
      * element hides while the host does not wire it (008 precedent).
      */
-    onRunInTerminal: ((File) -> Unit)? = null
+    onRunInTerminal: ((File) -> Unit)? = null,
+    /**
+     * When non-null, the host owns the navigation drawer: this screen does not mount its own
+     * bookmarks drawer and the top-bar menu button delegates here (spec 030, RF-4). When null,
+     * the standalone screen keeps its own drawer (RF-6).
+     */
+    onOpenExternalDrawer: (() -> Unit)? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -254,49 +291,18 @@ fun FileManagerScreen(
         else -> FileManagerKeyAction.NONE
     }
 
-    ModalNavigationDrawer(
+    // Spec 030: a hosted tab lets the app's global drawer own the bookmarks, so no local
+    // ModalNavigationDrawer is mounted; the standalone screen keeps its own drawer.
+    OptionalDrawer(
+        enabled = onOpenExternalDrawer == null,
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
-                Text(
-                    text = stringResource(R.string.action_bookmarks),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                FileManagerDrawerContent(
+                    viewModel = viewModel,
+                    onEnsureStorageAccess = onEnsureStorageAccess,
+                    onCloseDrawer = { scope.launch { drawerState.close() } }
                 )
-                val bookmarks = remember { viewModel.bookmarkDirs() }
-                bookmarks.forEach { (label, dir) ->
-                    DrawerBookmarkRow(
-                        label = label,
-                        path = dir.absolutePath,
-                        favorite = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            onEnsureStorageAccess(dir) { viewModel.navigateTo(dir) }
-                        },
-                        onRemove = null
-                    )
-                }
-                if (state.favorites.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.filemanager_favorites),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    )
-                }
-                state.favorites.forEach { favorite ->
-                    DrawerBookmarkRow(
-                        label = favorite.label,
-                        path = favorite.path,
-                        favorite = true,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            val dir = File(favorite.path)
-                            onEnsureStorageAccess(dir) { viewModel.navigateTo(dir) }
-                        },
-                        onRemove = { viewModel.removeFavorite(favorite.path) }
-                    )
-                }
             }
         }
     ) {
@@ -401,9 +407,17 @@ fun FileManagerScreen(
                     }
                 },
                 navigationIcon = {
-                    // The bookmarks drawer replaces the top-bar back button
-                    // (spec 008, RF-4); hardware back keeps the VM history.
-                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                    // The bookmarks drawer replaces the top-bar back button (spec 008, RF-4).
+                    // With a host-owned drawer the same button opens the global one (spec 030).
+                    IconButton(
+                        onClick = {
+                            if (onOpenExternalDrawer != null) {
+                                onOpenExternalDrawer()
+                            } else {
+                                scope.launch { drawerState.open() }
+                            }
+                        }
+                    ) {
                         Icon(Icons.Default.Menu, contentDescription = stringResource(R.string.action_bookmarks))
                     }
                 },
@@ -1748,55 +1762,6 @@ private fun ExtractPasswordDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         }
     )
-}
-
-/**
- * One bookmarks-drawer entry (spec 008, RF-5): fixed bookmarks and user
- * favorites share the row shape; only favorites can be removed.
- *
- * @param label Friendly label (Home / SDCard / breadcrumb tail).
- * @param path Absolute path the entry navigates to.
- * @param favorite Whether the row is a user favorite (removable).
- * @param onClick Navigates to the entry folder.
- * @param onRemove Removes the favorite, or null for fixed bookmarks.
- */
-@Composable
-private fun DrawerBookmarkRow(
-    label: String,
-    path: String,
-    favorite: Boolean,
-    onClick: () -> Unit,
-    onRemove: (() -> Unit)?
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Default.Bookmark,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                path,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (favorite && onRemove != null) {
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_remove_favorite))
-            }
-        }
-    }
 }
 
 /**

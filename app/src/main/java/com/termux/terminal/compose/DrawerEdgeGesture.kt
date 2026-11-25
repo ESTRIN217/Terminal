@@ -17,6 +17,12 @@ object DrawerEdgeGesture {
     /** Width of the activation strip, in dp. */
     const val STRIP_WIDTH_DP = 40
 
+    /**
+     * Top inset of the strip, in dp. Keeps the session tabs and the file-manager top-bar
+     * hamburger (spec 030) outside the gesture target.
+     */
+    const val STRIP_TOP_DP = 120
+
     /** Minimum horizontal travel before the drawer opens, in dp. */
     const val MIN_DRAG_DP = 4
 

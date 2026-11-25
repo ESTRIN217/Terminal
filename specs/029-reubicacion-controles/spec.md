@@ -73,7 +73,9 @@ propio separador inferior (ampliación pedida el 2026-11-25).
   SISTEMA abre el drawer; SI el arrastre empieza fuera de esa franja, va hacia la izquierda o el
   drawer ya está abierto, ENTONCES EL SISTEMA no abre el drawer. EL SISTEMA no ofrece gesto de
   cierre. La franja empieza a 16 dp porque los primeros píxeles del borde pertenecen al gesto
-  «atrás» del sistema cuando la navegación por gestos está activa (verificado en dispositivo).
+  «atrás» del sistema cuando la navegación por gestos está activa (verificado en dispositivo), y
+  excluye los primeros 120 dp de altura para no cubrir las pestañas ni el hamburguesa del gestor
+  de archivos (ampliación de la spec 030).
 
 ## Requisitos no funcionales
 

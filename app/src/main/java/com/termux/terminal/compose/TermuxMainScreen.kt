@@ -132,6 +132,7 @@ fun TermuxMainScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val openGlobalDrawer: () -> Unit = { viewModel.setDrawerOpen(true) }
 
     // Visibility of the two-pane split picker (selects the secondary session).
     var isSplitPickerVisible by remember { mutableStateOf(false) }
@@ -195,6 +196,13 @@ fun TermuxMainScreen(
             onCreateSession = {
                 viewModel.setDrawerOpen(false)
                 onCreateSession()
+            },
+            // Spec 030: the focused file-manager tab supplies the bookmarks section; no tab
+            // type other than FileManager contributes one.
+            bookmarks = if (uiState.activeSessionModel is TermuxSessionUiModel.FileManager) {
+                FileManagerDrawerContentHolder.content
+            } else {
+                null
             },
             modifier = Modifier.weight(1f)
         ) {
@@ -275,6 +283,8 @@ fun TermuxMainScreen(
                                         onCreateFileManagerShortcut = onCreateFileManagerShortcut,
                                         onCreateFileShortcut = onCreateFileShortcut,
                                         onShowMoreMenu = onShowMoreMenu,
+                                        onOpenGlobalDrawer = openGlobalDrawer,
+                                        onCloseGlobalDrawer = { viewModel.setDrawerOpen(false) },
                                         onFontSizeStep = viewModel::setFontSize,
                                         modifier = Modifier
                                             .weight(1f)
@@ -309,6 +319,8 @@ fun TermuxMainScreen(
                                         onCreateFileManagerShortcut = onCreateFileManagerShortcut,
                                         onCreateFileShortcut = onCreateFileShortcut,
                                         onShowMoreMenu = onShowMoreMenu,
+                                        onOpenGlobalDrawer = openGlobalDrawer,
+                                        onCloseGlobalDrawer = { viewModel.setDrawerOpen(false) },
                                         onFontSizeStep = viewModel::setFontSize,
                                         modifier = Modifier
                                             .weight(1f)
@@ -339,6 +351,8 @@ fun TermuxMainScreen(
                                     onCreateFileManagerShortcut = onCreateFileManagerShortcut,
                                     onCreateFileShortcut = onCreateFileShortcut,
                                     onShowMoreMenu = onShowMoreMenu,
+                                    onOpenGlobalDrawer = openGlobalDrawer,
+                                    onCloseGlobalDrawer = { viewModel.setDrawerOpen(false) },
                                     onFontSizeStep = viewModel::setFontSize,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -525,6 +539,8 @@ private fun sendKeyToSession(
  * @param onCreateFileManagerShortcut Callback to pin a launcher shortcut to a folder (RF-16)
  * @param onCreateFileShortcut Callback to pin a launcher shortcut to a file (spec 009, RF-11)
  * @param onShowMoreMenu Callback to open the terminal "More" sheet (selection toolbar)
+ * @param onOpenGlobalDrawer Callback for a file-manager pane to open the app's global drawer
+ * @param onCloseGlobalDrawer Callback to close the global drawer after a bookmark navigation
  * @param onFontSizeStep Callback with a font size in pixels (pinch-zoom target, already clamped)
  * @param modifier Modifier to apply to the pane
  */
@@ -550,6 +566,8 @@ private fun SessionPane(
     onCreateFileManagerShortcut: (File) -> Unit,
     onCreateFileShortcut: (File) -> Unit,
     onShowMoreMenu: () -> Unit,
+    onOpenGlobalDrawer: () -> Unit,
+    onCloseGlobalDrawer: () -> Unit,
     onFontSizeStep: (Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -703,6 +721,8 @@ private fun SessionPane(
             onNewFileManagerTab = onNewFileManagerTab,
             onCreateShortcut = onCreateFileManagerShortcut,
             onCreateFileShortcut = onCreateFileShortcut,
+            onOpenGlobalDrawer = onOpenGlobalDrawer,
+            onCloseGlobalDrawer = onCloseGlobalDrawer,
             modifier = modifier
         )
         is TermuxSessionUiModel.X11 -> X11SessionHost(

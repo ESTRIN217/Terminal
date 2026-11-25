@@ -29,6 +29,7 @@ import com.estrin217.filemanager.FileOperationsHelper
 import com.estrin217.filemanager.compose.FileManagerActions
 import com.estrin217.filemanager.compose.FileManagerKeyAction
 import com.estrin217.filemanager.compose.FileManagerScreen
+import com.estrin217.filemanager.compose.FileManagerDrawerContent
 import com.estrin217.filemanager.compose.FileManagerViewModel
 import com.termux.shared.android.PermissionUtils
 import com.termux.shared.logger.Logger
@@ -53,6 +54,8 @@ import java.io.File
  * @param onNewFileManagerTab Callback to open an additional file manager tab (RF-10)
  * @param onCreateShortcut Callback to pin a launcher shortcut to the open folder (RF-16)
  * @param onCreateFileShortcut Callback to pin a launcher shortcut to a file (spec 009, RF-11)
+ * @param onOpenGlobalDrawer Opens the app's global drawer from the file manager top bar (spec 030)
+ * @param onCloseGlobalDrawer Closes the global drawer after navigating to a bookmark (spec 030)
  * @param modifier Modifier to apply
  */
 @Composable
@@ -68,6 +71,8 @@ fun FileManagerSessionHost(
     onNewFileManagerTab: (() -> Unit)? = null,
     onCreateShortcut: ((File) -> Unit)? = null,
     onCreateFileShortcut: ((File) -> Unit)? = null,
+    onOpenGlobalDrawer: () -> Unit,
+    onCloseGlobalDrawer: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -172,6 +177,23 @@ fun FileManagerSessionHost(
         onDispose { FileManagerKeyHandlerHolder.active = null }
     }
 
+    // Spec 030 (RF-1/RF-3): publish this session's bookmarks into the app's global drawer.
+    // Only the focused pane registers, so a split of two file managers cannot show stale ones.
+    DisposableEffect(sessionId, isActivePane) {
+        if (isActivePane) {
+            FileManagerDrawerContentHolder.content = {
+                FileManagerDrawerContent(
+                    viewModel = viewModel,
+                    onEnsureStorageAccess = { dir, onGranted -> ensureStorageAccess(dir, onGranted) },
+                    onCloseDrawer = onCloseGlobalDrawer
+                )
+            }
+        }
+        onDispose {
+            if (isActivePane) FileManagerDrawerContentHolder.content = null
+        }
+    }
+
     // Back: navigate the file manager history; close the tab when at its root. Only the
     // focused pane handles back so two composed panes do not fight for it.
     val onBackRequested: () -> Unit = {
@@ -198,6 +220,7 @@ fun FileManagerSessionHost(
         onNewFileManagerTab = onNewFileManagerTab,
         onCreateShortcut = onCreateShortcut,
         onCreateFileShortcut = onCreateFileShortcut,
+        onOpenExternalDrawer = onOpenGlobalDrawer,
         // A secondary file manager pane promotes itself on focus, mirroring the terminal
         // panes: focusable() catches taps on empty areas, and onFocusChanged also fires when
         // a descendant (a list item row) takes focus. Only wired while the pane is secondary.

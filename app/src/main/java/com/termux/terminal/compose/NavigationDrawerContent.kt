@@ -53,6 +53,7 @@ import com.termux.R
  * @param onSettingsClick Callback when the settings button is clicked
  * @param onToggleKeyboardClick Callback when the toggle keyboard button is clicked
  * @param onCreateSession Callback when the new session button is clicked
+ * @param bookmarks Optional bookmarks/favorites section of the focused FileManager tab (spec 030)
  * @param modifier Modifier to apply
  * @param content The content to display inside the drawer
  */
@@ -66,6 +67,7 @@ fun TermuxNavigationDrawer(
     onSettingsClick: () -> Unit,
     onToggleKeyboardClick: () -> Unit,
     onCreateSession: () -> Unit,
+    bookmarks: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -166,6 +168,12 @@ fun TermuxNavigationDrawer(
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                     )
 
+                    // Spec 030: the focused FileManager tab contributes its bookmarks here
+                    // instead of mounting a second drawer of its own.
+                    if (bookmarks != null) {
+                        bookmarks()
+                    }
+
                     Spacer(modifier = Modifier.weight(1f))
 
                     NavigationDrawerItem(
@@ -208,7 +216,12 @@ fun TermuxNavigationDrawer(
                             .align(Alignment.CenterStart)
                             .fillMaxHeight()
                             .width(DrawerEdgeGesture.STRIP_WIDTH_DP.dp)
-                            .padding(start = DrawerEdgeGesture.STRIP_START_DP.dp)
+                            // The top area holds the session tabs and the file-manager
+                            // hamburger (spec 030); the gesture strip must not overlay it.
+                            .padding(
+                                start = DrawerEdgeGesture.STRIP_START_DP.dp,
+                                top = DrawerEdgeGesture.STRIP_TOP_DP.dp
+                            )
                             .pointerInput(edgeWidthPx, minDragPx) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
