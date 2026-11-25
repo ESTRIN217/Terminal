@@ -29,6 +29,13 @@
 - Se conservan **T1-T2 ✅** (`CursorCellBounds`, `CursorBlinkPolicy` con tests). T3-T6 **revertidos**: los métodos con `cursorOnly` quedan durmientes y nunca se llaman con `true`. T7-T8 ✅: verificación en dispositivo + cierre como revertida.
 - Rediseño futuro: vista overlay del cursor o conservar bitmap del último frame. `./gradlew test` y `./gradlew :filemanager:test` verdes.
 
+## Spec 028 — Instalación Debian Expressive + consentimiento (CERRADA 2026-11-24, verificada en dispositivo)
+- `specs/028-instalacion-debian-expresiva/{spec,plan,tasks}.md`. A+B: pantalla M3 Expressive (`LinearWavyProgressIndicator`, hero `>_`, botones píldora, `Scaffold(surfaceContainerLowest)`) + intro de consentimiento solo la primera vez con checkbox «solo Wi-Fi».
+- Claves en `TermuxPreferenceConstants.TERMUX_APP` (NO en `TermuxConstants.java`): `debian_install_consent_accepted`, `debian_install_wifi_only`; accessors en `TermuxAppSharedPreferences`.
+- Decisión: `error` es transversal (inline en intro / superficie `errorContainer` en progreso), sin tercer `step`; así un fallo Wi-Fi no expulsa del formulario. Chequeo de red en la Activity (`ConnectivityManager.hasTransport(TRANSPORT_WIFI)`), `DebianInstaller.java` intacto.
+- Política pura `DebianInstallerFlowPolicy` + 4 tests JUnit (T1 en rojo → verde). `./gradlew test`, `:filemanager:test`, `assembleDebug` verdes. Sin literales nuevos en Compose; 6 strings en los 3 locales.
+- Verificada en dispositivo por el usuario (2026-11-24): primer arranque con intro, error Wi-Fi inline, rotación, reintento y segundo arranque sin intro. T7 cerrada.
+
 ## Spec 021 — Almacenamiento USB (CERRADA 2026-10-28)
 - Reglas permanentes: vía bind `-b /storage:$HOME/storage` (SELinux deniega readdir de `/storage`, no el hijo); puente de ficheros descartado; `lsblk` NO leerá sysfs real (`untrusted_app`); no usar `ACTION_MEDIA_MOUNTED` (restringido).
 

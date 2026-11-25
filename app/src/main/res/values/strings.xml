@@ -48,6 +48,12 @@
     <string name="debian_installer_error_title">Unable to install Debian</string>
     <string name="debian_installer_retry">Retry</string>
     <string name="debian_installer_failsafe">Failsafe shell</string>
+    <string name="debian_installer_intro_title">Install the Linux terminal</string>
+    <string name="debian_installer_intro_body">To start the Linux terminal, about 40 MB of data must be downloaded over the network.\nDo you want to continue?</string>
+    <string name="debian_installer_wifi_only">Download data over Wi-Fi only</string>
+    <string name="debian_installer_download">Download</string>
+    <string name="debian_installer_wifi_required">Connect to a Wi-Fi network or turn off Wi-Fi-only downloads to continue.</string>
+    <string name="debian_installer_hint">Keep the app open while Debian is being installed.</string>
 
 
 

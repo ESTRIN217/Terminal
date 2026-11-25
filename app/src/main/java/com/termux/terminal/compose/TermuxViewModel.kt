@@ -419,18 +419,40 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Show the Debian installer overlay.
+     * Show the Debian installer overlay (spec 028).
+     *
+     * @param showIntro Whether to show the consent intro instead of starting at progress
+     * @param wifiOnly Whether downloads are restricted to Wi-Fi
      */
-    fun showDebianInstaller() {
+    fun showDebianInstaller(showIntro: Boolean, wifiOnly: Boolean = false) {
         viewModelScope.launch {
             _uiState.update { state ->
-                state.copy(debianInstaller = DebianInstallerUiState(visible = true))
+                state.copy(
+                    debianInstaller = DebianInstallerUiState(
+                        visible = true,
+                        step = if (showIntro) DebianInstallerStep.INTRO else DebianInstallerStep.PROGRESS,
+                        wifiOnly = wifiOnly
+                    )
+                )
             }
         }
     }
 
     /**
-     * Update Debian installer progress.
+     * Update the Wi-Fi-only checkbox of the consent intro (spec 028).
+     *
+     * @param wifiOnly Whether downloads should be restricted to Wi-Fi
+     */
+    fun setDebianInstallerWifiOnly(wifiOnly: Boolean) {
+        viewModelScope.launch {
+            _uiState.update { state ->
+                state.copy(debianInstaller = state.debianInstaller.copy(wifiOnly = wifiOnly))
+            }
+        }
+    }
+
+    /**
+     * Update Debian installer progress and move to the progress step.
      *
      * @param progress Download progress in [0,1], or {@code null} when indeterminate
      * @param statusText Formatted status line
@@ -440,6 +462,7 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { state ->
                 state.copy(
                     debianInstaller = state.debianInstaller.copy(
+                        step = DebianInstallerStep.PROGRESS,
                         progress = progress,
                         statusText = statusText,
                         error = null
@@ -450,7 +473,10 @@ class TermuxViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * Show a Debian installer error with retry option.
+     * Show a Debian installer error without changing the current step.
+     *
+     * In the intro the error is inline so the user can correct the Wi-Fi choice; in progress
+     * it is rendered as a recovery surface with retry and failsafe actions.
      *
      * @param error The error message to display
      */

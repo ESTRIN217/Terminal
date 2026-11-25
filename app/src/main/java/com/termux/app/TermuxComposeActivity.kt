@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -74,6 +76,7 @@ import com.termux.terminal.compose.ComposeTerminalSessionClient
 import com.termux.terminal.compose.ComposeTerminalViewClient
 import com.termux.terminal.compose.BrowserLogic
 import com.termux.terminal.compose.CustomTabsOpener
+import com.termux.terminal.compose.DebianInstallerFlowPolicy
 import com.termux.terminal.compose.DebianInstallerScreen
 import com.termux.terminal.compose.ExtraKeysConfig
 import com.termux.terminal.compose.TerminalColorSchemeLoader
@@ -206,6 +209,9 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     /** Failsafe flag pending a Debian install (used by installer retry). */
     private var mPendingFailSafe = false
 
+    /** Wi-Fi-only flag pending a Debian install (spec 028, used by installer retry). */
+    private var mPendingWifiOnly = false
+
     /** Receiver for style-reload, crash and storage-permission broadcasts while visible. */
     private var mTermuxActivityBroadcastReceiver: BroadcastReceiver? = null
 
@@ -296,7 +302,8 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
                     if (uiState.debianInstaller.visible) {
                         DebianInstallerScreen(
                             viewModel = mViewModel,
-                            onRetry = { startDebianInstall(mPendingFailSafe) },
+                            onStart = { wifiOnly -> confirmDebianInstall(wifiOnly) },
+                            onRetry = { startDebianInstall(mPendingFailSafe, mPendingWifiOnly) },
                             onFailsafe = {
                                 mViewModel.hideDebianInstaller()
                                 addNewSession(true, null)
@@ -816,8 +823,17 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
                     showProotErrorDialog(prootError)
                 } else if (isFailSafe || DebianInstaller.isInstalled()) {
                     addNewSession(isFailSafe, null)
+                } else if (DebianInstallerFlowPolicy.shouldShowConsent(
+                        consentAccepted = mPreferences.isDebianInstallConsentAccepted(),
+                        isFailSafe = isFailSafe,
+                        rootfsInstalled = false
+                    )
+                ) {
+                    // Spec 028 RF-1: ask before the very first download.
+                    mPendingWifiOnly = false
+                    mViewModel.showDebianInstaller(showIntro = true)
                 } else {
-                    startDebianInstall(isFailSafe)
+                    startDebianInstall(isFailSafe, mPreferences.isDebianInstallWifiOnly())
                 }
             }
         }.start()
@@ -840,13 +856,50 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     }
 
     /**
+     * Whether the active network has a Wi-Fi transport (spec 028, RF-3).
+     *
+     * @return Returns {@code true} only when a Wi-Fi network is active
+     */
+    private fun isOnWifi(): Boolean {
+        val connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return false
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    /**
+     * Persist the first-install consent and start the download (spec 028, RF-2, RF-3).
+     *
+     * A Wi-Fi-only choice with no active Wi-Fi network shows an inline error in the intro
+     * and does not record consent, so the user can correct the choice and try again.
+     *
+     * @param wifiOnly Whether the user restricted downloads to Wi-Fi
+     */
+    private fun confirmDebianInstall(wifiOnly: Boolean) {
+        if (DebianInstallerFlowPolicy.shouldBlockForWifi(wifiOnly, isOnWifi())) {
+            mViewModel.setDebianInstallerError(getString(R.string.debian_installer_wifi_required))
+            return
+        }
+        mPreferences.setDebianInstallConsentAccepted(true)
+        mPreferences.setDebianInstallWifiOnly(wifiOnly)
+        startDebianInstall(mPendingFailSafe, wifiOnly)
+    }
+
+    /**
      * Start (or attach to) the Debian rootfs installation with Compose progress.
      *
      * @param isFailSafe Whether to open a failsafe session after install
+     * @param wifiOnly Whether downloads are restricted to Wi-Fi
      */
-    private fun startDebianInstall(isFailSafe: Boolean) {
+    private fun startDebianInstall(isFailSafe: Boolean, wifiOnly: Boolean) {
         mPendingFailSafe = isFailSafe
-        mViewModel.showDebianInstaller()
+        mPendingWifiOnly = wifiOnly
+        mViewModel.showDebianInstaller(showIntro = false, wifiOnly = wifiOnly)
+        if (DebianInstallerFlowPolicy.shouldBlockForWifi(wifiOnly, isOnWifi())) {
+            mViewModel.setDebianInstallerError(getString(R.string.debian_installer_wifi_required))
+            return
+        }
         DebianInstaller.install(this, object : DebianInstaller.Listener {
             override fun onProgress(phase: DebianInstaller.Phase, done: Long, total: Long) {
                 val progress = if (total > 0) done.toFloat() / total.toFloat() else null

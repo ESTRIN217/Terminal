@@ -183,17 +183,32 @@ sealed class TermuxSessionUiModel {
 }
 
 /**
- * UI state for the Debian rootfs installer overlay (Fase 3).
+ * Step shown by the Debian installer overlay (spec 028).
+ */
+enum class DebianInstallerStep {
+    /** Consent form shown before the first download. */
+    INTRO,
+
+    /** Download/extraction in progress. */
+    PROGRESS
+}
+
+/**
+ * UI state for the Debian rootfs installer overlay (Fase 3, spec 028).
  *
  * @param visible Whether the installer overlay is shown instead of the terminal
+ * @param step Whether the consent intro or the progress view is displayed
  * @param progress Download progress in [0,1], or {@code null} when indeterminate
  * @param statusText Human-readable status line (already formatted by the activity)
- * @param error Error message when installation failed, {@code null} otherwise
+ * @param error Error message shown inline in the intro or as a recovery surface in progress
+ * @param wifiOnly Whether downloads are restricted to Wi-Fi (bound to the intro checkbox)
  */
 @Immutable
 data class DebianInstallerUiState(
     val visible: Boolean = false,
+    val step: DebianInstallerStep = DebianInstallerStep.INTRO,
     val progress: Float? = null,
     val statusText: String = "",
-    val error: String? = null
+    val error: String? = null,
+    val wifiOnly: Boolean = false
 )

@@ -48,6 +48,12 @@
     <string name="debian_installer_error_title">No se pudo instalar Debian</string>
     <string name="debian_installer_retry">Reintentar</string>
     <string name="debian_installer_failsafe">Shell de emergencia</string>
+    <string name="debian_installer_intro_title">Instala el terminal de Linux</string>
+    <string name="debian_installer_intro_body">Para iniciar el terminal de Linux, debes descargar unos 40 MB de datos a través de la red.\n¿Quieres continuar?</string>
+    <string name="debian_installer_wifi_only">Descargar contenido solo con una conexión Wi-Fi</string>
+    <string name="debian_installer_download">Descargar</string>
+    <string name="debian_installer_wifi_required">Conéctate a una red Wi-Fi o desactiva la descarga solo por Wi-Fi para continuar.</string>
+    <string name="debian_installer_hint">No cierres la app mientras se instala Debian.</string>
 
 
 

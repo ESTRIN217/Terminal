@@ -128,6 +128,52 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_KEEP_SCREEN_ON, value, false);
     }
 
+    /**
+     * Get whether the user already accepted the first Debian rootfs download (spec 028).
+     *
+     * @return Returns {@code true} when the consent intro should be skipped.
+     */
+    public boolean isDebianInstallConsentAccepted() {
+
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_DEBIAN_INSTALL_CONSENT_ACCEPTED,
+            TERMUX_APP.DEFAULT_VALUE_DEBIAN_INSTALL_CONSENT_ACCEPTED);
+    }
+
+    /**
+     * Set whether the user accepted the first Debian rootfs download (spec 028).
+     *
+     * @param value The value to set.
+     */
+    public void setDebianInstallConsentAccepted(boolean value) {
+
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_DEBIAN_INSTALL_CONSENT_ACCEPTED, value, false);
+    }
+
+    /**
+     * Get whether Debian rootfs downloads are restricted to Wi-Fi (spec 028).
+     *
+     * @return Returns {@code true} when downloads require a Wi-Fi connection.
+     */
+    public boolean isDebianInstallWifiOnly() {
+
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_DEBIAN_INSTALL_WIFI_ONLY,
+            TERMUX_APP.DEFAULT_VALUE_DEBIAN_INSTALL_WIFI_ONLY);
+    }
+
+    /**
+     * Set whether Debian rootfs downloads are restricted to Wi-Fi (spec 028).
+     *
+     * @param value The value to set.
+     */
+    public void setDebianInstallWifiOnly(boolean value) {
+
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_DEBIAN_INSTALL_WIFI_ONLY, value, false);
+    }
+
 
 
     public static int[] getDefaultFontSizes(Context context) {

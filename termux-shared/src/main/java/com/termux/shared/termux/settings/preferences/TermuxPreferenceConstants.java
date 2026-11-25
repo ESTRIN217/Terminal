@@ -136,6 +136,20 @@ public final class TermuxPreferenceConstants {
 
 
         /**
+         * Defines the key for whether the user accepted the first Debian rootfs download.
+         * Once accepted the consent intro is not shown again (spec 028).
+         */
+        public static final String KEY_DEBIAN_INSTALL_CONSENT_ACCEPTED = "debian_install_consent_accepted";
+        public static final boolean DEFAULT_VALUE_DEBIAN_INSTALL_CONSENT_ACCEPTED = false;
+
+        /**
+         * Defines the key for whether Debian rootfs downloads are restricted to Wi-Fi (spec 028).
+         */
+        public static final String KEY_DEBIAN_INSTALL_WIFI_ONLY = "debian_install_wifi_only";
+        public static final boolean DEFAULT_VALUE_DEBIAN_INSTALL_WIFI_ONLY = false;
+
+
+        /**
          * Defines the key for font size of termux terminal view.
          */
         public static final String KEY_FONTSIZE = "fontsize";
