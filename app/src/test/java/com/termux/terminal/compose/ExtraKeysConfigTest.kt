@@ -137,12 +137,14 @@ class ExtraKeysConfigTest {
 
     @Test
     fun parse_specialKeys_getTheirGlyphs() {
-        val config = ExtraKeysConfig.parse("""[["KEYBOARD","DRAWER","PASTE","SCROLL"]]""")
+        val config = ExtraKeysConfig.parse("""[["KEYBOARD","DRAWER","PASTE","SCROLL","MORE","SPLIT"]]""")
         val row = config.rows[0]
         assertEquals("⌨", row[0].display)
         assertEquals("☰", row[1].display)
         assertEquals("⎘", row[2].display)
         assertEquals("⇳", row[3].display)
+        assertEquals("⋮", row[4].display)
+        assertEquals("◫", row[5].display)
     }
 
     @Test
@@ -160,7 +162,22 @@ class ExtraKeysConfigTest {
     @Test
     fun parse_defaultConstant_isTheCompiledInLayout() {
         val config = ExtraKeysConfig.parse(ExtraKeysConfig.DEFAULT_JSON)
-        assertEquals(2, config.pages.size)
+        assertEquals(3, config.pages.size)
         assertNull(config.rows[0][0].popup)
+    }
+
+    @Test
+    fun parse_defaultConstant_includesTheUiActionKeysOnTheirOwnPage() {
+        val config = ExtraKeysConfig.parse(ExtraKeysConfig.DEFAULT_JSON)
+        val page = config.pages[2]
+        assertEquals(1, page.size)
+        assertEquals(listOf("DRAWER", "MORE", "SPLIT"), page[0].map { it.key })
+        assertEquals("☰", page[0][0].display)
+        assertEquals("⋮", page[0][1].display)
+        assertEquals("◫", page[0][2].display)
+        page[0].forEach {
+            assertFalse(it.isModifier)
+            assertFalse(it.isRepetitive)
+        }
     }
 }

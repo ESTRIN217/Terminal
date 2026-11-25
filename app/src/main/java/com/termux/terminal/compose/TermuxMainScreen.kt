@@ -16,11 +16,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import java.io.File
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -79,7 +78,7 @@ private const val LOG_TAG = "TermuxMainScreen"
  * @param isKeepScreenOnEnabled Whether the keep-screen-on preference is currently enabled
  * @param onSetKeepScreenOn Callback to persist and apply a new keep-screen-on state
  * @param onOpenHelp Callback to open the help activity
- * @param onCreateSession Callback to create a new terminal session
+ * @param onCreateSession Callback to create a new terminal session (wired to the drawer item)
  * @param onRemoveSession Callback to remove a terminal session
  * @param onToggleKeyboard Callback to toggle the soft keyboard
  * @param onPasteFromClipboard Callback to paste the clipboard into the active terminal session
@@ -95,7 +94,7 @@ private const val LOG_TAG = "TermuxMainScreen"
  * @param onRunInTerminal Callback to run a file in a rootfs terminal session (spec 023)
  * @param onOpenSettings Callback to open settings
  * @param moreMenuState Non-null while the terminal "More" sheet is open (item flags/labels)
- * @param onShowMoreMenu Callback to open the terminal "More" sheet (top bar / selection toolbar)
+ * @param onShowMoreMenu Callback to open the terminal "More" sheet (MORE extra key / selection toolbar)
  * @param onMoreMenuAction Callback with the [TerminalMoreAction] selected in the sheet
  * @param onDismissMoreMenu Callback to dismiss the "More" sheet and clear stored selection
  * @param modifier Modifier to apply
@@ -193,88 +192,26 @@ fun TermuxMainScreen(
                 viewModel.setDrawerOpen(false)
                 onToggleKeyboard()
             },
+            onCreateSession = {
+                viewModel.setDrawerOpen(false)
+                onCreateSession()
+            },
             modifier = Modifier.weight(1f)
         ) {
             Scaffold(
                 topBar = {
+                    // Spec 029: only session tabs live in the top bar now. The drawer, "More",
+                    // split and new-session actions moved to the extra keys and the drawer.
                     if (uiState.sessions.isNotEmpty()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // Hamburger to open the navigation drawer, which is otherwise only
-                            // reachable through an edge swipe or keyboard shortcuts.
-                            IconButton(onClick = { viewModel.setDrawerOpen(true) }) {
-                                Icon(
-                                    imageVector = Icons.Default.Menu,
-                                    contentDescription = stringResource(R.string.open_navigation_drawer),
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            SessionTabs(
-                                sessions = uiState.sessions,
-                                activeSessionIndex = uiState.activeSessionIndex,
-                                onSessionSelected = { viewModel.switchSession(it) },
-                                onCloseSessionClick = { session ->
-                                    onRemoveSession(session)
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                            // Split (two-pane) action: opens the picker for the other
-                            // pane, or closes the split when one is active. Hidden when there
-                            // is not enough width to actually show two panes, except while a
-                            // split is active so it can always be closed.
-                            val hasSplitSpace = contentWidthPx >= minSplitContentWidthPx
-                            if (uiState.sessions.size > 1 && (uiState.isSplitActive || hasSplitSpace)) {
-                                IconButton(
-                                    onClick = {
-                                        if (uiState.isSplitActive) {
-                                            viewModel.clearSplit()
-                                        } else {
-                                            isSplitPickerVisible = true
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        imageVector = if (uiState.isSplitActive) {
-                                            Icons.Default.CloseFullscreen
-                                        } else {
-                                            Icons.AutoMirrored.Filled.CallSplit
-                                        },
-                                        contentDescription = stringResource(if (uiState.isSplitActive) {
-                                            R.string.close_split
-                                        } else {
-                                            R.string.split_view
-                                        }),
-                                        modifier = Modifier.size(18.dp),
-                                        tint = if (uiState.isSplitActive) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        }
-                                    )
-                                }
-                            }
-                            // New session Button
-                            IconButton(
-                               onClick = onCreateSession
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = stringResource(R.string.action_new_session),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            // Terminal "More" menu (MD3 Expressive bottom sheet). Hidden
-                            // while a non-terminal tab is focused (parity with the legacy
-                            // context menu, which needed an active TerminalSession).
-                            if (uiState.activeSessionModel is TermuxSessionUiModel.Terminal) {
-                                IconButton(onClick = onShowMoreMenu) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = stringResource(R.string.action_more_menu),
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
+                        SessionTabs(
+                            sessions = uiState.sessions,
+                            activeSessionIndex = uiState.activeSessionIndex,
+                            onSessionSelected = { viewModel.switchSession(it) },
+                            onCloseSessionClick = { session ->
+                                onRemoveSession(session)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             ) { paddingValues ->
@@ -411,7 +348,7 @@ fun TermuxMainScreen(
                 }
             }
         }
-        // Terminal "More" sheet (MD3 Expressive); open from the top-bar overflow, the
+        // Terminal "More" sheet (MD3 Expressive); open from the MORE extra key, the
         // selection toolbar "More…", mouse right-click or the legacy ActionMode MORE.
         moreMenuState?.let { moreMenuStateValue ->
             TerminalMoreMenu(
@@ -427,46 +364,77 @@ fun TermuxMainScreen(
         // for list navigation (see FileManagerKeyHandlerHolder).
         val activeModel = uiState.activeSessionModel
         if (uiState.isExtraKeysVisible && activeModel != null) {
-            val extraKeysCallback = remember(activeModel) {
-                ExtraKeysCallback { key, isMacro ->
-                    when (activeModel) {
-                        is TermuxSessionUiModel.Terminal -> {
-                            val session = activeModel.session
-                            if (isMacro) {
-                                // Expand a macro ("CTRL f d") or a single key with a sticky
-                                // modifier prefix ("CTRL UP") into individual key presses.
-                                TerminalKeyHandler.parseMacro(key).forEach { step ->
-                                    sendKeyToSession(
-                                        session,
-                                        step.key,
-                                        step.ctrlActive,
-                                        step.altActive,
-                                        step.shiftActive
-                                    )
-                                }
-                            } else if (handleExtraKeysSpecialKey(
-                                    key,
-                                    onToggleKeyboard,
-                                    onPasteFromClipboard,
-                                    { viewModel.toggleDrawer() },
-                                    activeModel.session
+            HorizontalDivider()
+            // Spec 029: split is triggered by the SPLIT extra key with the same gate the old
+            // top-bar button used; an active split can always be closed, even when narrow.
+            val toggleSplit: () -> Unit = {
+                if (uiState.isSplitActive) {
+                    viewModel.clearSplit()
+                } else if (uiState.sessions.size > 1 && contentWidthPx >= minSplitContentWidthPx) {
+                    isSplitPickerVisible = true
+                }
+            }
+            // Built on every recomposition so the split gate and the active tab are current.
+            val extraKeysCallback = ExtraKeysCallback { key, isMacro ->
+                // App-level actions are resolved before the per-tab dispatch: DRAWER, SPLIT and
+                // KEYBOARD work on every tab type, while MORE/PASTE/SCROLL need a terminal.
+                when (ExtraKeySpecialKeys.actionFor(key)) {
+                    ExtraKeySpecialAction.DRAWER -> {
+                        viewModel.toggleDrawer()
+                        return@ExtraKeysCallback
+                    }
+                    ExtraKeySpecialAction.SPLIT -> {
+                        toggleSplit()
+                        return@ExtraKeysCallback
+                    }
+                    ExtraKeySpecialAction.KEYBOARD -> {
+                        onToggleKeyboard()
+                        return@ExtraKeysCallback
+                    }
+                    ExtraKeySpecialAction.MORE -> {
+                        if (activeModel is TermuxSessionUiModel.Terminal) onShowMoreMenu()
+                        return@ExtraKeysCallback
+                    }
+                    ExtraKeySpecialAction.PASTE -> {
+                        if (activeModel is TermuxSessionUiModel.Terminal) onPasteFromClipboard()
+                        return@ExtraKeysCallback
+                    }
+                    ExtraKeySpecialAction.SCROLL -> {
+                        if (activeModel is TermuxSessionUiModel.Terminal) {
+                            activeModel.session.emulator?.toggleAutoScrollDisabled()
+                        }
+                        return@ExtraKeysCallback
+                    }
+                    ExtraKeySpecialAction.NONE -> Unit
+                }
+                when (activeModel) {
+                    is TermuxSessionUiModel.Terminal -> {
+                        val session = activeModel.session
+                        if (isMacro) {
+                            // Expand a macro ("CTRL f d") or a single key with a sticky
+                            // modifier prefix ("CTRL UP") into individual key presses.
+                            TerminalKeyHandler.parseMacro(key).forEach { step ->
+                                sendKeyToSession(
+                                    session,
+                                    step.key,
+                                    step.ctrlActive,
+                                    step.altActive,
+                                    step.shiftActive
                                 )
-                            ) {
-                                // KEYBOARD/DRAWER/PASTE/SCROLL are handled by the app itself.
-                            } else {
-                                sendKeyToSession(session, key)
                             }
+                        } else {
+                            sendKeyToSession(session, key)
                         }
-                        is TermuxSessionUiModel.FileManager -> {
-                            FileManagerKeyHandlerHolder.active?.invoke(key, isMacro)
-                        }
-                        // X11 tabs inject the key through their LorieView via the
-                        // tab controller (sticky modifiers prepended, spec 016).
-                        is TermuxSessionUiModel.X11 -> {
-                            val controller = X11SessionRegistry.get(activeModel.id) ?: return@ExtraKeysCallback
-                            val sticky = viewModel.uiState.value.extraKeysModifiers
-                            controller.sendExtraKey(key, isMacro, sticky)
-                        }
+                    }
+                    is TermuxSessionUiModel.FileManager -> {
+                        FileManagerKeyHandlerHolder.active?.invoke(key, isMacro)
+                    }
+                    // X11 tabs inject the key through their LorieView via the
+                    // tab controller (sticky modifiers prepended, spec 016).
+                    is TermuxSessionUiModel.X11 -> {
+                        val controller = X11SessionRegistry.get(activeModel.id) ?: return@ExtraKeysCallback
+                        val sticky = viewModel.uiState.value.extraKeysModifiers
+                        controller.sendExtraKey(key, isMacro, sticky)
                     }
                 }
             }
@@ -524,37 +492,6 @@ private fun sendKeyToSession(
         keypadAppMode = emulator?.isKeypadApplicationMode ?: false
     )
     session.write(sequence)
-}
-
-/**
- * Handle the extra keys that act on the app instead of on the terminal.
- *
- * Classic Termux supports these through the `KEYBOARD`, `DRAWER`, `PASTE` and `SCROLL` keys of
- * the `extra-keys` matrix; they are intercepted here so they never reach the session as literal
- * text. Modifiers are ignored for them, as in classic Termux.
- *
- * @param key The key identifier from the extra keys bar
- * @param onToggleKeyboard Callback to toggle the soft keyboard
- * @param onPasteFromClipboard Callback to paste the clipboard into the active session
- * @param onToggleDrawer Callback to toggle the navigation drawer
- * @param session The active terminal session
- * @return True when the key was handled, false when it must be sent to the terminal
- */
-private fun handleExtraKeysSpecialKey(
-    key: String,
-    onToggleKeyboard: () -> Unit,
-    onPasteFromClipboard: () -> Unit,
-    onToggleDrawer: () -> Unit,
-    session: TerminalSession
-): Boolean {
-    when (key) {
-        "KEYBOARD" -> onToggleKeyboard()
-        "DRAWER" -> onToggleDrawer()
-        "PASTE" -> onPasteFromClipboard()
-        "SCROLL" -> session.emulator?.toggleAutoScrollDisabled()
-        else -> return false
-    }
-    return true
 }
 
 /**

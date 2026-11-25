@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,19 +46,12 @@ fun SessionTabs(
         contentColor = MaterialTheme.colorScheme.onSurface,
         edgePadding = 0.dp,
         indicator = {
-            if (activeSessionIndex in sessions.indices) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopStart // 3. Forzamos la alineación ARRIBA
-                ) {
                     SecondaryIndicator(
                         modifier = Modifier.tabIndicatorOffset(activeSessionIndex),
                         color = MaterialTheme.colorScheme.primary
                     )
-                }
-            }
         },
-        divider = {}
+        divider = { HorizontalDivider() }
     ) {
         sessions.forEachIndexed { index, session ->
             SessionTab(

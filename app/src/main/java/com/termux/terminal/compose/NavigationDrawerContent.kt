@@ -1,15 +1,20 @@
 package com.termux.terminal.compose
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Keyboard
@@ -27,7 +32,11 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.launch
@@ -43,6 +52,7 @@ import com.termux.R
  * @param onOpenBrowserClick Callback for the trailing "open browser" action (spec 025, RF-5)
  * @param onSettingsClick Callback when the settings button is clicked
  * @param onToggleKeyboardClick Callback when the toggle keyboard button is clicked
+ * @param onCreateSession Callback when the new session button is clicked
  * @param modifier Modifier to apply
  * @param content The content to display inside the drawer
  */
@@ -55,6 +65,7 @@ fun TermuxNavigationDrawer(
     onOpenBrowserClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onToggleKeyboardClick: () -> Unit,
+    onCreateSession: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
@@ -62,6 +73,9 @@ fun TermuxNavigationDrawer(
         initialValue = if (isOpen) DrawerValue.Open else DrawerValue.Closed
     )
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val edgeWidthPx = with(density) { DrawerEdgeGesture.STRIP_WIDTH_DP.dp.roundToPx() }
+    val minDragPx = with(density) { DrawerEdgeGesture.MIN_DRAG_DP.dp.roundToPx() }
 
     LaunchedEffect(isOpen) {
         if (isOpen && drawerState.isClosed) {
@@ -155,6 +169,19 @@ fun TermuxNavigationDrawer(
                     Spacer(modifier = Modifier.weight(1f))
 
                     NavigationDrawerItem(
+                        label = { Text(stringResource(R.string.action_new_session)) },
+                        selected = false,
+                        onClick = onCreateSession,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = stringResource(R.string.action_new_session)
+                            )
+                        },
+                        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                    )
+
+                    NavigationDrawerItem(
                         label = { Text(stringResource(R.string.toggle_keyboard)) },
                         selected = false,
                         onClick = onToggleKeyboardClick,
@@ -169,6 +196,43 @@ fun TermuxNavigationDrawer(
                 }
             }
         },
-        content = content
+        content = {
+            // Spec 029 (RF-10): a transparent 16dp strip over the left edge is the only
+            // gesture target. Drawn above the content, it receives the raw drag instead of
+            // competing with the terminal through an ancestor pointerInput modifier.
+            Box(modifier = Modifier.fillMaxSize()) {
+                content()
+                if (!drawerState.isOpen) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .fillMaxHeight()
+                            .width(DrawerEdgeGesture.STRIP_WIDTH_DP.dp)
+                            .padding(start = DrawerEdgeGesture.STRIP_START_DP.dp)
+                            .pointerInput(edgeWidthPx, minDragPx) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    var dragPx = 0f
+                                    var opened = false
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (!change.pressed) break
+                                        dragPx += change.positionChange().x
+                                        if (!opened && DrawerEdgeGesture.shouldOpen(
+                                                down.position.x, dragPx, edgeWidthPx, minDragPx
+                                            )
+                                        ) {
+                                            opened = true
+                                            scope.launch { drawerState.open() }
+                                        }
+                                        if (opened) change.consume()
+                                    }
+                                }
+                            }
+                    )
+                }
+            }
+        }
     )
 }

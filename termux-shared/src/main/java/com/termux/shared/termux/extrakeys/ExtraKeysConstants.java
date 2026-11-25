@@ -94,6 +94,8 @@ public class ExtraKeysConstants {
             put("KEYBOARD", "⌨"); // U+2328 ⌨ KEYBOARD not well known but easy to understand
             put("PASTE", "⎘"); // U+2398
             put("SCROLL", "⇳"); // U+21F3
+            put("MORE", "⋮"); // U+22EE ⋮ VERTICAL ELLIPSIS, the "More" overflow glyph
+            put("SPLIT", "◫"); // U+25EB ◫ WHITE SQUARE WITH VERTICAL BISECTION, the split-view glyph
         }};
 
         public static final ExtraKeyDisplayMap LESS_KNOWN_CHARACTERS_DISPLAY = new ExtraKeyDisplayMap() {{
