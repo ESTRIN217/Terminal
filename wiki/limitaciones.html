@@ -169,6 +169,23 @@
                         (root, permissive o VM), no se emite bind y se usa la vía nativa.
                     </p>
 
+                    <h2><code>lshw</code> con <code>sysfs</code> no listable — resuelto con overlay vacío</h2>
+                    <p>
+                        En Android stock el UID de la app puede comprobar la existencia de
+                        <code>/sys/class</code> y <code>/sys/bus</code>, pero no enumerarlos:
+                        <code>readdir</code> da <code>Permission denied</code>. <code>lshw</code> 02.19
+                        escanea esos directorios con <code>scandir()</code>; al fallar, libera un
+                        puntero no inicializado y aborta con
+                        <code>munmap_chunk(): invalid pointer</code> (spec&nbsp;033). En el arranque de
+                        cada sesión se bindea una raíz <code>/sys</code> sintética con directorios
+                        <code>class/</code> y <code>bus/</code> vacíos, y se restauran los subárboles
+                        reales útiles (entre ellos <code>/sys/devices</code>, que <code>lscpu</code>
+                        necesita). <code>lshw</code> termina con código 0 y muestra CPU y memoria; el
+                        inventario de placa, PCI y DMI queda vacío porque no hay datos reales
+                        accesibles sin root. Si el dispositivo permite enumerar <code>sysfs</code>,
+                        no se emite ningún bind.
+                    </p>
+
                     <h2>Gráficos GPU: llvmpipe por defecto (y cuándo se acelera)</h2>
                     <p>
                         Dentro de la sesión Debian, <code>glxinfo</code> y <code>vulkaninfo</code>

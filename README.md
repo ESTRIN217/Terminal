@@ -155,6 +155,11 @@ automático. Publica el texto completo al abrir un issue; los issues con
   propia configuración una terminal de al menos **80 columnas × 24 líneas**; si es
   más estrecha muestra `Terminal size too small` — gira el dispositivo o reduce la
   letra.
+- La enumeración de `/sys` tampoco es legible para el UID de la app. `lspci` ve cero
+  buses PCI (spec 024) y `lshw` recibe una vista sysfs vacía legible para no abortar
+  con `munmap_chunk(): invalid pointer` (spec 033); `lscpu` sigue mostrando la CPU
+  real. El inventario de `lshw` es por tanto limitado: no hay dispositivos PCI ni
+  DMI en un móvil ARM64 sin root.
 
 Detalles técnicos y receta de VirGL en la wiki:
 [`terminal-gnulinux-docs.web.app/limitaciones.html`](https://terminal-gnulinux-docs.web.app/limitaciones.html).

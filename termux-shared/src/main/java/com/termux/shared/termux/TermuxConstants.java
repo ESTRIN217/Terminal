@@ -576,6 +576,16 @@ public final class TermuxConstants {
     public static final String DEBIAN_PROC_OVERLAY_PCI_DEVICES_FILE_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/pci-devices";
     /** Host path of the empty synthetic PCI directory bound as {@code /sys/bus/pci/devices} (spec 024; no PCI on arm64 Android). */
     public static final String DEBIAN_SYS_OVERLAY_PCI_DEVICES_DIR_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/sys-pci-devices";
+    /** Host path of the synthetic sysfs root bound as {@code /sys} when sysfs directories are not listable (spec 033). */
+    public static final String DEBIAN_SYS_OVERLAY_ROOT_DIR_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/sys-root";
+    /** Host path of the empty {@code class} directory inside the synthetic sysfs root (spec 033). */
+    public static final String DEBIAN_SYS_OVERLAY_CLASS_DIR_PATH = DEBIAN_SYS_OVERLAY_ROOT_DIR_PATH + "/class";
+    /** Host path of the empty {@code bus} directory inside the synthetic sysfs root (spec 033). */
+    public static final String DEBIAN_SYS_OVERLAY_BUS_DIR_PATH = DEBIAN_SYS_OVERLAY_ROOT_DIR_PATH + "/bus";
+    /** Host path of the empty {@code bus/pci/devices} directory inside the synthetic sysfs root (spec 033). */
+    public static final String DEBIAN_SYS_OVERLAY_BUS_PCI_DEVICES_DIR_PATH = DEBIAN_SYS_OVERLAY_BUS_DIR_PATH + "/pci/devices";
+    /** Host path of the empty directory bound as {@code /sys/bus} when only that directory is not listable (spec 033). */
+    public static final String DEBIAN_SYS_OVERLAY_BUS_EMPTY_DIR_PATH = DEBIAN_PROC_OVERLAY_DIR_PATH + "/sys-bus-empty";
 
     /** Directory under the app files directory where the Mesa {@code .deb} packages downloaded for the GPU acceleration pipeline are staged before installation (spec 011). */
     public static final String DEBIAN_GPU_DEBS_DIR_PATH = TERMUX_FILES_DIR_PATH + "/debian/gpu-debs";

@@ -65,6 +65,12 @@ y no está afiliado al equipo de Termux.
 
 ### Corregido
 
+- **`lshw` abortaba con `munmap_chunk(): invalid pointer`** (spec 033): el UID de la
+  app no puede enumerar `/sys/class` ni `/sys/bus` en Android stock y `lshw` 02.19
+  liberaba un puntero no inicializado tras un `scandir()` fallido. La sesión sirve
+  una raíz sysfs vacía legible mediante binds de proot y restaura `/sys/devices` y
+  otros subárboles útiles: `lshw` termina con código 0 y `lscpu` queda intacto.
+
 #### Gestor de archivos
 - **El editor del rootfs no detectaba neovim** (enmienda spec 009, RF-2): la lista
   `DEBIAN_EDITOR_CANDIDATES` no incluía `nvim`, así que tras `apt install neovim` la

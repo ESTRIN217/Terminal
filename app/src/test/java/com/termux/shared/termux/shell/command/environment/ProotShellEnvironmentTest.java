@@ -2,6 +2,7 @@ package com.termux.shared.termux.shell.command.environment;
 
 import com.termux.shared.shell.command.ExecutionCommand;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.proot.SysOverlayLibrary;
 import com.termux.shared.termux.proot.VirglLibrary;
 
 import org.junit.Assert;
@@ -307,6 +308,26 @@ public class ProotShellEnvironmentTest {
         // /sys bind deferred until after -b /sys.
         Assert.assertEquals("-b", command[sysIndex + 1]);
         Assert.assertEquals("/x/sys-pci-devices:/sys/bus/pci/devices", command[sysIndex + 2]);
+        Assert.assertEquals("--login", command[command.length - 1]);
+    }
+
+    // ---- spec 033: synthetic sysfs root overlay binds ----
+
+    @Test
+    public void testBuildProotCommand_sysRootOverlayBinds_orderedAfterSysBind() {
+        List<String[]> sysBinds = SysOverlayLibrary.overlays(false, false, "/x/sys-root", null);
+        // The PCI overlay of spec 024 is appended after the synthetic root.
+        sysBinds.add(new String[]{"/x/sys-pci-devices", "/sys/bus/pci/devices"});
+
+        String[] command = ProotShellEnvironment.buildProotCommand("/root", null, false, sysBinds);
+
+        int sysIndex = indexOf(command, "/sys");
+        Assert.assertTrue(sysIndex >= 0);
+        int cursor = sysIndex + 1;
+        for (String[] bind : sysBinds) {
+            Assert.assertEquals("-b", command[cursor++]);
+            Assert.assertEquals(bind[0] + ":" + bind[1], command[cursor++]);
+        }
         Assert.assertEquals("--login", command[command.length - 1]);
     }
 

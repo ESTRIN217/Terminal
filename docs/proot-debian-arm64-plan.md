@@ -293,3 +293,16 @@ bindean justo tras su bind padre (`-b <snapshot>:/proc/bus/pci/devices` tras
 bus PCI real, así que la vista vacía es la respuesta correcta (`lspci` sale 0 sin
 salida); si el host deja leer PCI real, no se emite bind y queda la vía nativa.
 Ver `specs/024-lspci-overlay/`.
+
+La misma familia de restricciones alcanza a la enumeración sysfs de `lshw`: el UID de la app
+puede `access()`/`stat()` `/sys/class` y `/sys/bus`, pero `readdir()` da `Permission denied`.
+`lshw` 02.19 recorre esos directorios con `scandir()`; al fallar, `namelist` queda sin
+inicializar y el `free()` posterior corrompe el heap (`munmap_chunk(): invalid pointer`,
+SIGABRT). No lo provocan los overlays de procfs de las specs 010/019/024. Resuelto sin root con
+overlay sysfs (spec 033): al arrancar cada sesión se publica bajo
+`files/proc-stat-overlay/sys-root/` una raíz sintética con `class/` y `bus/pci/devices/` vacíos,
+se bindea como `/sys` justo tras `-b /sys` y se restauran los subárboles reales útiles
+(`/sys/devices`, `/sys/firmware`, `/sys/kernel`, `/sys/block`, `/sys/fs`, `/sys/module`) para que
+`lscpu` siga viendo la topología real. No se restaura `/sys/bus`: el directorio real
+reintroduce el abort. Si ambos directorios son listables no se emite ningún bind. Ver
+`specs/033-lshw-sysfs-overlay/`.

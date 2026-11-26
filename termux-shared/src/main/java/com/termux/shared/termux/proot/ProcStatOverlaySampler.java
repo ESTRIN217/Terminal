@@ -51,6 +51,11 @@ import java.util.concurrent.TimeUnit;
  * <p>All rendering and delta math is delegated to the pure
  * {@link ProcStatOverlayLibrary}. Lifecycle counters are static because the
  * sampler is a process-wide singleton owned by {@code TermuxService}.</p>
+ *
+ * <p>Spec 033 adds the static synthetic sysfs view (see {@link SysOverlayLibrary}):
+ * when the app uid cannot list {@code /sys/class} or {@code /sys/bus}, {@code lshw}
+ * would corrupt its heap in a failed {@code scandir()}; a readable empty view
+ * avoids the crash without root.</p>
  */
 public final class ProcStatOverlaySampler {
 
@@ -84,6 +89,10 @@ public final class ProcStatOverlaySampler {
     private static final String HOST_PROC_PCI_DEVICES_PATH = "/proc/bus/pci/devices";
     /** Host path of the PCI sysfs source served empty (spec 024). */
     private static final String HOST_SYS_PCI_DEVICES_PATH = "/sys/bus/pci/devices";
+    /** Host path of the sysfs class directory whose listability gates the synthetic root (spec 033). */
+    private static final String HOST_SYS_CLASS_PATH = "/sys/class";
+    /** Host path of the sysfs bus directory whose listability gates the empty bus view (spec 033). */
+    private static final String HOST_SYS_BUS_PATH = "/sys/bus";
     /** Guest path bound to the cpuinfo snapshot (spec 019 RF-2). */
     private static final String GUEST_PROC_CPUINFO_PATH = "/proc/cpuinfo";
     /** Guest path bound to the uptime snapshot (spec 019 enmienda RF-9). */
@@ -231,15 +240,22 @@ public final class ProcStatOverlaySampler {
         boolean uptimeRead = isDirectlyReadable(HOST_PROC_UPTIME_PATH);
         boolean procPciRead = isDirectlyReadable(HOST_PROC_PCI_DEVICES_PATH);
         boolean sysPciRead = isDirectoryReadable(HOST_SYS_PCI_DEVICES_PATH);
+        // Spec 033 (RF-2): existence is not enough on Android — access()/stat() succeed on
+        // /sys while readdir() is denied. Probe real listability, as for PCI in spec 024.
+        boolean sysClassListable = isDirectoryReadable(HOST_SYS_CLASS_PATH);
+        boolean sysBusListable = isDirectoryReadable(HOST_SYS_BUS_PATH);
 
         // Spec 019 (RF-2/RF-3/RF-4): decide the cpuinfo enrichment overlay.
         String[] cpuInfoBind = prepareCpuInfoOverlayBind();
 
         // Spec 024 (RF-2/RF-3): PCI overlay applies only when a source is blocked.
         boolean pciOverlayNeeded = !procPciRead || !sysPciRead;
+        // Spec 033 (RF-2/RF-3/RF-4): synthetic sysfs view for unlistable directories.
+        boolean sysOverlayNeeded = SysOverlayLibrary.rootOverlayNeeded(sysClassListable, sysBusListable)
+            || SysOverlayLibrary.busOverlayNeeded(sysClassListable, sysBusListable);
 
         if (statRead && memRead && loadRead && uptimeRead && cpuInfoBind == null
-            && !pciOverlayNeeded)
+            && !pciOverlayNeeded && !sysOverlayNeeded)
             return null; // nothing is blocked and no enrichment applies: pure native passthrough (RF-3, NFR-5)
 
         Error directoryError = FileUtils.createDirectoryFile(
@@ -257,11 +273,15 @@ public final class ProcStatOverlaySampler {
             cpuInfoBind = null;
         }
 
+        // Spec 033 (RF-4/RF-6): the synthetic sysfs root must be bound before the specific
+        // sysfs binds (restored subtrees and the PCI overlay) that shadow it.
+        List<String[]> sysBinds = prepareSysOverlayBinds(sysClassListable, sysBusListable);
         List<String[]> pciBinds = preparePciOverlayBinds(procPciRead, sysPciRead);
 
         List<String[]> binds = new ArrayList<>();
         if (cpuInfoBind != null)
             binds.add(cpuInfoBind);
+        binds.addAll(sysBinds);
         binds.addAll(pciBinds);
 
         if (statRead && memRead && loadRead && uptimeRead)
@@ -361,6 +381,60 @@ public final class ProcStatOverlaySampler {
         }
 
         return PciOverlayLibrary.overlays(procPciRead, sysPciRead, procHost, sysHost);
+    }
+
+    /**
+     * Decide and materialize the synthetic sysfs view of spec 033.
+     *
+     * <p>When {@code /sys/class} is not listable, a synthetic root with empty
+     * {@code class/} and {@code bus/} directories is served as {@code /sys},
+     * followed by binds that restore the real subtrees whose individual files
+     * remain readable. When only {@code /sys/bus} is not listable, just an empty
+     * directory is served for it. Both views are static per boot: creation is
+     * idempotent and needs no sampler (RF-4/RF-7).</p>
+     *
+     * @param sysClassListable Whether {@code /sys/class} can be listed by this uid.
+     * @param sysBusListable Whether {@code /sys/bus} can be listed by this uid.
+     * @return Returns the sysfs bind pairs in the order required by
+     * {@code ProotShellEnvironment.buildProotCommand}, or an empty list when the
+     * native path applies or a directory could not be created (RF-7).
+     */
+    @NonNull
+    private static List<String[]> prepareSysOverlayBinds(boolean sysClassListable,
+                                                         boolean sysBusListable) {
+        if (sysClassListable && sysBusListable)
+            return new ArrayList<>();
+
+        String rootHost = null;
+        String busHost = null;
+
+        if (!sysClassListable) {
+            String[] paths = {
+                TermuxConstants.DEBIAN_SYS_OVERLAY_CLASS_DIR_PATH,
+                TermuxConstants.DEBIAN_SYS_OVERLAY_BUS_PCI_DEVICES_DIR_PATH
+            };
+            boolean ok = true;
+            for (String path : paths) {
+                Error error = FileUtils.createDirectoryFile(path);
+                if (error != null) {
+                    Logger.logErrorExtended(LOG_TAG, "Failed to create sysfs overlay directory\n" + error);
+                    ok = false;
+                }
+            }
+            File rootDir = new File(TermuxConstants.DEBIAN_SYS_OVERLAY_ROOT_DIR_PATH);
+            if (ok && rootDir.isDirectory())
+                rootHost = TermuxConstants.DEBIAN_SYS_OVERLAY_ROOT_DIR_PATH;
+        } else {
+            String path = TermuxConstants.DEBIAN_SYS_OVERLAY_BUS_EMPTY_DIR_PATH;
+            Error error = FileUtils.createDirectoryFile(path);
+            if (error != null) {
+                Logger.logErrorExtended(LOG_TAG, "Failed to create sysfs bus overlay directory\n" + error);
+            } else if (new File(path).isDirectory()) {
+                busHost = path;
+            }
+        }
+
+        return SysOverlayLibrary.overlays(sysClassListable, sysBusListable, rootHost, busHost);
     }
 
     /**

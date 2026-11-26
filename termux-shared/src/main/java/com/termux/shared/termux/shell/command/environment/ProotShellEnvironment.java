@@ -535,14 +535,17 @@ public class ProotShellEnvironment extends AndroidShellEnvironment {
         command.add("/proc");
         // Synthetic proc snapshots (spec 010/019/024): the more specific bind
         // destination /proc/<file> shadows the /proc directory bind for that
-        // file only. Sysfs binds (spec 024 PCI) must shadow -b /sys instead,
-        // so they are deferred until after it below.
+        // file only. Sysfs binds (spec 024 PCI, spec 033 synthetic root and
+        // restored subtrees) must shadow -b /sys instead, so they are deferred
+        // until after it below.
         List<String[]> sysOverlayBinds = new ArrayList<>();
         if (overlayBinds != null) {
             for (String[] bind : overlayBinds) {
                 if (bind == null || bind.length < 2 || bind[0] == null || bind[1] == null)
                     continue;
-                if (bind[1].startsWith("/sys/"))
+                // Spec 033 binds the synthetic root at exactly "/sys"; it must be
+                // deferred like its children so it shadows the real -b /sys.
+                if (bind[1].equals("/sys") || bind[1].startsWith("/sys/"))
                     sysOverlayBinds.add(bind);
                 else {
                     command.add("-b");
