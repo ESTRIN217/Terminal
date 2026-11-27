@@ -155,6 +155,7 @@
     <string name="x11_settings_orientation_landscape">Landscape</string>
     <string name="x11_settings_orientation_reverse_portrait">Reverse portrait</string>
     <string name="x11_settings_orientation_reverse_landscape">Reverse landscape</string>
+    <string name="x11_settings_touch_advanced_title">Advanced gestures</string>
     <string name="x11_settings_touch_mode_title">Touchscreen input mode</string>
     <string name="x11_settings_touch_mode_trackpad">Trackpad</string>
     <string name="x11_settings_touch_mode_simulated">Simulated touchscreen</string>
@@ -552,7 +553,7 @@
     <string name="settings_search_empty">No settings found for \"%1$s\"</string>
     <string name="settings_search_categories_header">Categories</string>
     <string name="settings_search_results_header">Matching options</string>
-    <string name="x11_settings_touch_mode_embedded_note">The embedded X11 tab always uses direct touch. The input mode option only applies to the standalone server and is not offered here. The stored value is kept unchanged.</string>
+    <string name="x11_settings_touch_mode_embedded_note">Stylus, gamepad, Samsung DeX and pointer capture are only available in the standalone X11 server. The three basic modes above work in this tab.</string>
 
     <string name="settings_theme_title">Theme</string>
     <string name="theme_md3_expressive">MD3 Expressive</string>

@@ -156,7 +156,8 @@
         <string name="x11_settings_orientation_landscape">Horizontal</string>
         <string name="x11_settings_orientation_reverse_portrait">Vertical invertida</string>
         <string name="x11_settings_orientation_reverse_landscape">Horizontal invertida</string>
-        <string name="x11_settings_touch_mode_title">Modo de entrada táctil</string>
+        <string name="x11_settings_touch_advanced_title">Gestos avanzados</string>
+    <string name="x11_settings_touch_mode_title">Modo de entrada táctil</string>
         <string name="x11_settings_touch_mode_trackpad">Panel táctil</string>
         <string name="x11_settings_touch_mode_simulated">Pantalla táctil simulada</string>
         <string name="x11_settings_touch_mode_direct">Toque directo</string>
@@ -543,7 +544,7 @@
     <string name="settings_search_empty">No encontramos ajustes para «%1$s»</string>
     <string name="settings_search_categories_header">Categorías</string>
     <string name="settings_search_results_header">Opciones encontradas</string>
-    <string name="x11_settings_touch_mode_embedded_note">La pestaña X11 integrada siempre usa toque directo. El modo de entrada solo aplica al servidor independiente y no se ofrece aquí. El valor guardado se conserva sin cambios.</string>
+    <string name="x11_settings_touch_mode_embedded_note">Stylus, gamepad, Samsung DeX y captura de puntero solo están disponibles en el servidor X11 independiente. Los tres modos básicos de arriba sí funcionan en esta pestaña.</string>
 
     <string name="settings_theme_title">Tema</string>
     <string name="theme_md3_expressive">MD3 Expressive</string>

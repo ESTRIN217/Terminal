@@ -260,15 +260,32 @@ fun X11SettingsScreen(
             }
 
             SettingsSection(title = stringResource(R.string.x11_settings_section_pointer)) {
-                SettingsCardList(count = 4) { index, shape ->
+                SettingsCardList(count = 5) { index, shape ->
                     when (index) {
-                        0 -> SettingsInfoRow(
-                            title = stringResource(R.string.x11_settings_touch_mode_title),
+                        0 -> {
+                            val touchModeLabels = listOf(
+                                stringResource(R.string.x11_settings_touch_mode_trackpad),
+                                stringResource(R.string.x11_settings_touch_mode_simulated),
+                                stringResource(R.string.x11_settings_touch_mode_direct)
+                            )
+                            SettingsChoiceRow(
+                                icon = Icons.Default.TouchApp,
+                                title = stringResource(R.string.x11_settings_touch_mode_title),
+                                options = touchModeLabels,
+                                selectedIndex = X11SettingsPolicy.selectedIndexFor(
+                                    X11SettingsPolicy.TOUCH_MODES, state.touchMode
+                                ),
+                                shape = shape,
+                                onSelected = { viewModel.setTouchMode(X11SettingsPolicy.TOUCH_MODES[it]) }
+                            )
+                        }
+                        1 -> SettingsInfoRow(
+                            title = stringResource(R.string.x11_settings_touch_advanced_title),
                             note = stringResource(R.string.x11_settings_touch_mode_embedded_note),
                             icon = Icons.Default.TouchApp,
                             shape = shape
                         )
-                        1 -> SettingsSwitchRow(
+                        2 -> SettingsSwitchRow(
                             title = stringResource(R.string.x11_settings_scale_touchpad_title),
                             subtitle = stringResource(R.string.x11_settings_scale_touchpad_desc),
                             icon = Icons.Default.Mouse,
@@ -276,7 +293,7 @@ fun X11SettingsScreen(
                             shape = shape,
                             onCheckedChange = viewModel::setScaleTouchpad
                         )
-                        2 -> SettingsSwitchRow(
+                        3 -> SettingsSwitchRow(
                             title = stringResource(R.string.x11_settings_tap_to_move_title),
                             subtitle = stringResource(R.string.x11_settings_tap_to_move_desc),
                             icon = Icons.Default.Mouse,
@@ -284,7 +301,7 @@ fun X11SettingsScreen(
                             shape = shape,
                             onCheckedChange = viewModel::setTapToMove
                         )
-                        3 -> SettingsSwitchRow(
+                        4 -> SettingsSwitchRow(
                             title = stringResource(R.string.x11_settings_zoom_follows_cursor_title),
                             subtitle = stringResource(R.string.x11_settings_zoom_follows_cursor_desc),
                             icon = Icons.Default.ZoomIn,

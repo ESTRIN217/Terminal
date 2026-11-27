@@ -3,18 +3,21 @@ package com.termux.terminal.x11
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.PointF
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.view.KeyEvent
+import android.view.MotionEvent
 import com.termux.shared.errors.Error
 import com.termux.shared.logger.Logger
 import com.termux.x11.ICmdEntryInterface
 import com.termux.x11.LorieView
 import com.termux.x11.Prefs
 import com.termux.x11.input.InputEventSender
+import com.termux.x11.input.InputStub
 import com.termux.x11.utils.TermuxX11ExtraKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -58,6 +61,19 @@ class X11TabController(
     /** Shared key processor (lorie's standalone implementation, spec 016). */
     private var keyInput: InputEventSender? = null
 
+    /** Per-tab gesture state; reset whenever the mode, view or connection changes. */
+    private var touchMode = X11TouchModePolicy.DIRECT
+    private var touchPointerId = -1
+    private var touchPointerCount = 0
+    private var touchStartX = 0f
+    private var touchStartY = 0f
+    private var touchLastX = 0f
+    private var touchLastY = 0f
+    private var touchDownTime = 0L
+    private var touchMovedX = 0f
+    private var touchMovedY = 0f
+    private var touchButtonDown = false
+
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         runWithView {
             it.reloadPreferences(prefsSettings)
@@ -66,6 +82,7 @@ class X11TabController(
             it.triggerCallback()
         }
         syncKeyInputPrefs()
+        resetTouchState()
     }
 
     val connectionState = MutableStateFlow(X11ConnectionState.NO_SERVER)
@@ -104,12 +121,178 @@ class X11TabController(
         keyInput = sender
         newView.setOnKeyListener { _, _, event -> sender.sendKeyEvent(event) }
         syncKeyInputPrefs()
+        syncTouchMode()
+        resetTouchState()
         startConnecting()
     }
 
     /** Mirrors TouchInputHandler's preference sync onto the shared key processor. */
     private fun syncKeyInputPrefs() {
         keyInput?.preferScancodes = prefsSettings.preferScancodes.get()
+    }
+
+    /** Reads the persisted touch mode and resets an in-flight gesture on change. */
+    private fun syncTouchMode() {
+        val next = X11TouchModePolicy.modeFor(
+            runCatching { prefsSettings.touchMode.get() }.getOrDefault("3")
+        )
+        if (next != touchMode) resetTouchState()
+        touchMode = next
+    }
+
+    private fun resetTouchState() {
+        if (touchButtonDown) {
+            keyInput?.sendMouseUp(InputStub.BUTTON_LEFT, touchMode == X11TouchModePolicy.TRACKPAD)
+        }
+        touchPointerId = -1
+        touchPointerCount = 0
+        touchMovedX = 0f
+        touchMovedY = 0f
+        touchButtonDown = false
+    }
+
+    private fun touchScale(): Int {
+        val scaleTouchpad = runCatching { prefsSettings.scaleTouchpad.get() }.getOrDefault(false)
+        if (!scaleTouchpad) return 100
+        return runCatching { prefsSettings.displayScale.get() }.getOrDefault(100)
+    }
+
+    private fun nativeResolution(): Boolean =
+        "native" == runCatching { prefsSettings.displayResolutionMode.get() }.getOrDefault("native")
+
+    /**
+     * Routes a touch event according to the persisted `touchMode` (spec 038).
+     * Direct keeps the raw XInput2 path; simulated maps one finger to an
+     * absolute pointer plus left button; trackpad maps movement to relative
+     * pointer motion, tap to click and two fingers to the scroll wheel.
+     *
+     * @param view The view that received the gesture.
+     * @param event The Android touch event.
+     */
+    fun handleTouch(view: LorieView, event: MotionEvent) {
+        syncTouchMode()
+        when (touchMode) {
+            X11TouchModePolicy.DIRECT -> forwardRawTouch(view, event)
+            X11TouchModePolicy.SIMULATED -> handleSimulatedTouch(event)
+            X11TouchModePolicy.TRACKPAD -> handleTrackpadTouch(event, view)
+        }
+    }
+
+    private fun forwardRawTouch(view: LorieView, event: MotionEvent) {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val index = event.actionIndex
+                view.requestFocus()
+                view.sendTouchEvent(18, event.getPointerId(index), event.getX(index).toInt(), event.getY(index).toInt())
+            }
+            MotionEvent.ACTION_MOVE -> {
+                for (p in 0 until event.pointerCount)
+                    view.sendTouchEvent(19, event.getPointerId(p), event.getX(p).toInt(), event.getY(p).toInt())
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                val index = event.actionIndex
+                val id = event.getPointerId(index)
+                view.sendTouchEvent(19, id, event.getX(index).toInt(), event.getY(index).toInt())
+                view.sendTouchEvent(20, id, event.getX(index).toInt(), event.getY(index).toInt())
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                for (p in 0 until event.pointerCount)
+                    view.sendTouchEvent(20, event.getPointerId(p), event.getX(p).toInt(), event.getY(p).toInt())
+            }
+        }
+    }
+
+    private fun handleSimulatedTouch(event: MotionEvent) {
+        val sender = keyInput ?: return
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchPointerId = event.getPointerId(0)
+                touchButtonDown = true
+                sender.sendMouseEvent(PointF(event.x, event.y), InputStub.BUTTON_LEFT, true, false)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val index = event.findPointerIndex(touchPointerId)
+                if (index >= 0) sender.sendCursorMove(event.getX(index), event.getY(index), false)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (touchButtonDown) {
+                    val index = event.findPointerIndex(touchPointerId).coerceAtLeast(0)
+                    sender.sendMouseEvent(
+                        PointF(event.getX(index), event.getY(index)),
+                        InputStub.BUTTON_LEFT, false, false
+                    )
+                }
+                resetTouchState()
+            }
+        }
+    }
+
+    private fun handleTrackpadTouch(event: MotionEvent, view: LorieView) {
+        val sender = keyInput ?: return
+        val density = view.resources.displayMetrics.density.coerceAtLeast(1f)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                touchPointerId = event.getPointerId(0)
+                touchPointerCount = 1
+                touchStartX = event.x
+                touchStartY = event.y
+                touchLastX = event.x
+                touchLastY = event.y
+                touchDownTime = event.eventTime
+                touchMovedX = 0f
+                touchMovedY = 0f
+                view.requestFocus()
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                touchPointerCount = event.pointerCount
+                val index = event.actionIndex
+                touchLastX = event.getX(index)
+                touchLastY = event.getY(index)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (touchPointerCount >= 2 && event.pointerCount >= 2) {
+                    val dy = event.getY(1) - touchLastY
+                    touchLastY = event.getY(1)
+                    sender.sendMouseWheelEvent(0f, -dy)
+                } else {
+                    val index = event.findPointerIndex(touchPointerId).coerceAtLeast(0)
+                    val dx = event.getX(index) - touchLastX
+                    val dy = event.getY(index) - touchLastY
+                    touchLastX = event.getX(index)
+                    touchLastY = event.getY(index)
+                    touchMovedX += dx
+                    touchMovedY += dy
+                    val scale = touchScale()
+                    val native = nativeResolution()
+                    sender.sendCursorMove(
+                        X11TouchModePolicy.scaleDelta(dx, scale, native),
+                        X11TouchModePolicy.scaleDelta(dy, scale, native),
+                        true
+                    )
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                val dxDp = (touchMovedX / density).toInt()
+                val dyDp = (touchMovedY / density).toInt()
+                val duration = event.eventTime - touchDownTime
+                if (touchPointerCount == 1 && X11TouchModePolicy.isTap(dxDp, dyDp, duration)) {
+                    sender.sendMouseClick(InputStub.BUTTON_LEFT, true)
+                }
+                resetTouchState()
+            }
+            MotionEvent.ACTION_POINTER_UP -> {
+                touchPointerCount = (event.pointerCount - 1).coerceAtLeast(1)
+                val remaining = if (event.getPointerId(event.actionIndex) == touchPointerId) {
+                    (0 until event.pointerCount).firstOrNull { it != event.actionIndex }
+                } else null
+                if (remaining != null) {
+                    touchPointerId = event.getPointerId(remaining)
+                    touchLastX = event.getX(remaining)
+                    touchLastY = event.getY(remaining)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> resetTouchState()
+        }
     }
 
     private fun runWithView(block: (LorieView) -> Unit) {

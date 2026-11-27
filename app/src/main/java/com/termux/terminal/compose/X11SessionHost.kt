@@ -62,7 +62,7 @@ fun X11SessionHost(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
                 LorieView(ctx, null).also { view ->
-                    installTouchForwarding(view)
+                    installTouchForwarding(view, controller)
                     controller.bindView(view)
                 }
             }
@@ -75,32 +75,13 @@ fun X11SessionHost(
 }
 
 /**
- * Raw touch forwarding to the X server: XInput2 touch begin (18), update (19) and
- * end (20) for every pointer, in view coordinates.
+ * Touch input is owned by the tab controller so the persisted `touchMode`
+ * (spec 038) can switch between direct, simulated and trackpad gestures
+ * without recreating the view.
  */
-private fun installTouchForwarding(view: LorieView) {
+private fun installTouchForwarding(view: LorieView, controller: X11TabController) {
     view.setOnTouchListener { _, event ->
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
-                val index = event.actionIndex
-                view.requestFocus()
-                view.sendTouchEvent(18, event.getPointerId(index), event.getX(index).toInt(), event.getY(index).toInt())
-            }
-            MotionEvent.ACTION_MOVE -> {
-                for (p in 0 until event.pointerCount)
-                    view.sendTouchEvent(19, event.getPointerId(p), event.getX(p).toInt(), event.getY(p).toInt())
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                val index = event.actionIndex
-                val id = event.getPointerId(index)
-                view.sendTouchEvent(19, id, event.getX(index).toInt(), event.getY(index).toInt())
-                view.sendTouchEvent(20, id, event.getX(index).toInt(), event.getY(index).toInt())
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                for (p in 0 until event.pointerCount)
-                    view.sendTouchEvent(20, event.getPointerId(p), event.getX(p).toInt(), event.getY(p).toInt())
-            }
-        }
+        controller.handleTouch(view, event)
         true
     }
 }

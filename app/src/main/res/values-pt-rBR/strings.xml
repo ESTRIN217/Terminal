@@ -409,6 +409,7 @@
     <string name="x11_settings_orientation_landscape">Paisagem</string>
     <string name="x11_settings_orientation_reverse_portrait">Retrato invertido</string>
     <string name="x11_settings_orientation_reverse_landscape">Paisagem invertida</string>
+    <string name="x11_settings_touch_advanced_title">Gestos avançados</string>
     <string name="x11_settings_touch_mode_title">Modo de entrada por toque</string>
     <string name="x11_settings_touch_mode_trackpad">Touchpad</string>
     <string name="x11_settings_touch_mode_simulated">Tela sensível ao toque simulada</string>
@@ -458,7 +459,7 @@
     <string name="settings_search_empty">Nenhum ajuste encontrado para «%1$s»</string>
     <string name="settings_search_categories_header">Categorias</string>
     <string name="settings_search_results_header">Opções encontradas</string>
-    <string name="x11_settings_touch_mode_embedded_note">A aba X11 integrada sempre usa toque direto. O modo de entrada só se aplica ao servidor independente e não é oferecido aqui. O valor salvo permanece inalterado.</string>
+    <string name="x11_settings_touch_mode_embedded_note">Stylus, gamepad, Samsung DeX e captura de ponteiro só estão disponíveis no servidor X11 independente. Os três modos básicos acima funcionam nesta aba.</string>
 
     <string name="settings_theme_title">Tema</string>
     <string name="theme_md3_expressive">MD3 Expressive</string>

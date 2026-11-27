@@ -69,7 +69,9 @@ táctil nativa, y corregir la afirmación de verificación de la spec 017.
 - RF-4: EL SISTEMA retira de la pantalla de ajustes X11 el control de «Modo de
   entrada táctil» y muestra en su lugar un texto que explica que la pestaña
   integrada usa toque directo; EL SISTEMA no modifica el valor persistido de
-  `touchMode`.
+  `touchMode`. **Enmienda 2026-11-27 (spec 038):** el control se restaura y los
+  tres modos pasan a estar soportados con gestos básicos; esta RF queda
+  superada por la spec 038.
 - RF-5: CUANDO cambia cualquier preferencia X11 mientras hay una pestaña
   conectada, EL SISTEMA recalcula el viewport de la vista para que resolución y
   escala se apliquen sin reiniciar la pestaña.
