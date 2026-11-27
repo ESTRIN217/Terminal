@@ -516,4 +516,33 @@
     <string name="llvmpipe_threads_count_title">Cantidad de hilos</string>
     <string name="llvmpipe_threads_count_summary">%1$d hilos (efectivos: %2$d en %3$d núcleos)</string>
 
+    <!-- Spec 034: estructura adaptativa de Ajustes -->
+    <string name="settings_section_personalization">Personalización</string>
+    <string name="settings_section_system">Sistema y herramientas</string>
+    <string name="settings_section_info">Información</string>
+    <string name="settings_category_general_title">Ajustes generales</string>
+    <string name="settings_category_general_subtitle">Todas las opciones actuales en un solo lugar</string>
+    <string name="settings_category_appearance_title">Apariencia</string>
+    <string name="settings_category_appearance_subtitle">Fuente, tamaño y colores</string>
+    <string name="settings_category_terminal_title">Terminal</string>
+    <string name="settings_category_terminal_subtitle">Teclas extra y márgenes</string>
+    <string name="settings_category_keyboard_title">Teclado</string>
+    <string name="settings_category_keyboard_subtitle">Teclado virtual y teclas adicionales</string>
+    <string name="settings_category_debugging_title">Depuración</string>
+    <string name="settings_category_debugging_subtitle">Registros y notificaciones</string>
+    <string name="settings_category_experimental_title">Experimental</string>
+    <string name="settings_category_experimental_subtitle">Renderer nativo, refresco, enlaces e imágenes</string>
+    <string name="settings_category_gpu_title">GPU</string>
+    <string name="settings_category_gpu_subtitle">Estado, VirGL y llvmpipe</string>
+    <string name="settings_category_x11_title">X11</string>
+    <string name="settings_category_x11_subtitle">Pantalla, puntero y teclado</string>
+    <string name="settings_category_about_title">Acerca de</string>
+    <string name="settings_category_about_subtitle">Versión, licencias y enlaces</string>
+    <string name="settings_search_placeholder">Buscar ajustes</string>
+    <string name="settings_search_clear">Limpiar búsqueda</string>
+    <string name="settings_search_empty">No encontramos ajustes para «%1$s»</string>
+    <string name="settings_search_categories_header">Categorías</string>
+    <string name="settings_search_results_header">Opciones encontradas</string>
+    <string name="x11_settings_touch_mode_embedded_note">La pestaña X11 integrada siempre usa toque directo. El modo de entrada solo aplica al servidor independiente y no se ofrece aquí. El valor guardado se conserva sin cambios.</string>
+
 </resources>

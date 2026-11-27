@@ -1,388 +1,219 @@
 package com.termux.terminal.compose.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
-import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Monitor
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.termux.R
-import com.termux.shared.logger.Logger
 import com.termux.shared.termux.proot.GpuDetectionLibrary
 import com.termux.shared.termux.proot.LlvmpipeThreadsLibrary
 import com.termux.shared.termux.proot.VirglLibrary
-import com.termux.terminal.compose.SettingsCardGroup
-import com.termux.terminal.compose.SettingsDialogTile
-import com.termux.terminal.compose.SettingsListTile
-import com.termux.terminal.compose.SettingsSectionTitle
-import com.termux.terminal.compose.SettingsSliderTile
-import com.termux.terminal.compose.SettingsSwitchTile
-
-@Composable
-private fun logLevelLabels(): List<String> = listOf(
-    stringResource(R.string.log_level_off),
-    stringResource(R.string.log_level_normal),
-    stringResource(R.string.log_level_debug),
-    stringResource(R.string.log_level_verbose)
-)
 
 /**
- * Root settings screen: Termux + terminal I/O + debugging + plugins + about.
- *
- * Replaces `SettingsActivity` + all XML preference fragments. No Donate entry.
+ * Adaptive settings shell (specs 034/035). It owns navigation and layout only;
+ * each category delegates to its dedicated content composable.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
+    x11ViewModel: X11SettingsViewModel,
     onNavigateUp: () -> Unit,
-    onAboutClick: () -> Unit,
-    onImportFont: () -> Unit = {},
-    onX11Click: () -> Unit = {},
+    onImportFont: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var selectedId by rememberSaveable { mutableStateOf<SettingsCategoryId?>(null) }
+    var licensesVisible by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.title_activity_termux_settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateUp) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = stringResource(R.string.action_go_back)
-                        )
-                    }
-                }
-            )
+    val sections = settingsSections()
+    val categories = settingsCategories()
+    val entries = settingsSearchEntries(categories)
+    val selected = categories.firstOrNull { it.id == selectedId }
+    val effectiveId = SettingsCatalog.effectiveCategoryId(selectedId, categories)
+    val effectiveSelected = categories.firstOrNull { it.id == effectiveId }
+
+    fun navigateBack() {
+        when {
+            licensesVisible -> licensesVisible = false
+            selectedId != null -> selectedId = null
+            else -> onNavigateUp()
         }
-    ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .verticalScroll(rememberScrollState())
-        ) {
-            SettingsSectionTitle(title = stringResource(R.string.application_name))
-            SettingsCardGroup {
-                SettingsSwitchTile(
-                    title = stringResource(R.string.show_extra_keys),
-                    subtitle = stringResource(R.string.show_extra_keys_desc),
-                    icon = Icons.Default.Keyboard,
-                    checked = state.showTerminalToolbar,
-                    onCheckedChange = viewModel::setShowTerminalToolbar
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.termux_terminal_view_terminal_margin_adjustment_title),
-                    subtitle = if (state.terminalMarginAdjustment) stringResource(R.string.termux_terminal_view_terminal_margin_adjustment_on) else stringResource(R.string.termux_terminal_view_terminal_margin_adjustment_off),
-                    icon = Icons.Default.Monitor,
-                    checked = state.terminalMarginAdjustment,
-                    onCheckedChange = viewModel::setTerminalMarginAdjustment
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.action_toggle_keep_screen_on),
-                    subtitle = stringResource(R.string.action_toggle_keep_screen_on_desc),
-                    icon = Icons.Default.Visibility,
-                    checked = state.keepScreenOn,
-                    onCheckedChange = viewModel::setKeepScreenOn
-                )
-                SettingsSliderTile(
-                    title = stringResource(R.string.font_size),
-                    subtitle = stringResource(R.string.font_size_desc),
-                    icon = Icons.Default.TextFields,
-                    value = state.fontSize.toFloat(),
-                    valueRange = state.minFontSize.toFloat()..state.maxFontSize.toFloat(),
-                    valueLabel = state.fontSize.toString(),
-                    onValueChangeFinished = { viewModel.setFontSize(it.toInt()) }
-                )
-                // Terminal font selector: default, bundled fonts, and the custom ~/.termux/font.ttf
-                // (custom ~/.termux/font.ttf) when present.
-                val customFontFile = com.termux.shared.termux.TermuxConstants.TERMUX_FONT_FILE
-                val fontOptionLabels = buildList {
-                    add(stringResource(R.string.font_default))
-                    com.termux.terminal.compose.TerminalFontCatalog.bundledFonts.forEach { add(stringResource(it.labelRes)) }
-                    if (customFontFile.isFile) add(stringResource(R.string.font_custom))
-                }
-                val fontOptionIds = buildList {
-                    add("")
-                    com.termux.terminal.compose.TerminalFontCatalog.bundledFonts.forEach { add(it.id) }
-                    if (customFontFile.isFile) add(com.termux.terminal.compose.TerminalFontCatalog.CUSTOM_FONT_ID)
-                }
-                val selectedFontIndex = fontOptionIds.indexOf(state.terminalFontId).coerceAtLeast(0)
-                SettingsDialogTile(
-                    leadingIcon = Icons.Default.Code,
-                    title = stringResource(R.string.terminal_font),
-                    options = fontOptionLabels,
-                    selectedIndex = selectedFontIndex,
-                    onSelected = { viewModel.setTerminalFont(fontOptionIds[it]) }
-                )
-                SettingsListTile(
-                    leadingIcon = Icons.Default.FileUpload,
-                    title = stringResource(R.string.font_import),
-                    subtitle = stringResource(R.string.font_import_desc),
-                    trailingIcon = Icons.Default.ChevronRight,
-                    onClick = onImportFont
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.terminal_font_ligatures),
-                    subtitle = stringResource(R.string.terminal_font_ligatures_desc),
-                    icon = Icons.Default.Code,
-                    checked = state.terminalFontLigatures,
-                    onCheckedChange = viewModel::setTerminalFontLigatures
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.use_custom_color_scheme),
-                    subtitle = stringResource(R.string.use_custom_color_scheme_desc),
-                    icon = Icons.Default.Palette,
-                    checked = state.useCustomColorScheme,
-                    onCheckedChange = viewModel::setUseCustomColorScheme
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.native_compose_renderer),
-                    subtitle = stringResource(R.string.native_compose_renderer_desc),
-                    icon = Icons.Default.Terminal,
-                    checked = state.nativeComposeRenderer,
-                    onCheckedChange = viewModel::setNativeComposeRenderer
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.terminal_hyperlinks),
-                    subtitle = stringResource(R.string.terminal_hyperlinks_desc),
-                    icon = Icons.Default.Link,
-                    checked = state.terminalHyperlinks,
-                    onCheckedChange = viewModel::setTerminalHyperlinks
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.terminal_images),
-                    subtitle = stringResource(R.string.terminal_images_desc),
-                    icon = Icons.Default.Image,
-                    checked = state.terminalImages,
-                    onCheckedChange = viewModel::setTerminalImages
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.links_internal_browser),
-                    subtitle = stringResource(R.string.links_internal_browser_desc),
-                    icon = Icons.Default.Public,
-                    checked = state.linksInternalBrowser,
-                    onCheckedChange = viewModel::setLinksInternalBrowser
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.force_60hz),
-                    subtitle = stringResource(R.string.force_60hz_desc),
-                    icon = Icons.Default.Refresh,
-                    checked = state.force60Hz,
-                    onCheckedChange = viewModel::setForce60Hz
-                )
-            }
+    }
 
-            SettingsSectionTitle(title = stringResource(R.string.action_toggle_soft_keyboard))
-            SettingsCardGroup {
-                SettingsSwitchTile(
-                    title = stringResource(R.string.termux_soft_keyboard_enabled_title),
-                    subtitle = if (state.softKeyboardEnabled) stringResource(R.string.termux_soft_keyboard_enabled_on) else stringResource(R.string.termux_soft_keyboard_enabled_off),
-                    icon = Icons.Default.Keyboard,
-                    checked = state.softKeyboardEnabled,
-                    onCheckedChange = viewModel::setSoftKeyboardEnabled
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.termux_soft_keyboard_enabled_only_if_no_hardware_title),
-                    subtitle = if (state.softKeyboardOnlyIfNoHardware) stringResource(R.string.termux_soft_keyboard_enabled_only_if_no_hardware_on) else stringResource(R.string.termux_soft_keyboard_enabled_only_if_no_hardware_off),
-                    icon = Icons.Default.Smartphone,
-                    checked = state.softKeyboardOnlyIfNoHardware,
-                    onCheckedChange = viewModel::setSoftKeyboardOnlyIfNoHardware
-                )
-            }
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        val isTwoPane = maxWidth >= 600.dp
+        val isWide = maxWidth >= 840.dp
 
-            SettingsSectionTitle(title = stringResource(R.string.termux_debugging_preferences_title))
-            SettingsCardGroup {
-                SettingsDialogTile(
-                    leadingIcon = Icons.Default.BugReport,
-                    title = stringResource(R.string.termux_log_level_title),
-                    options = logLevelLabels(),
-                    selectedIndex = state.logLevel.coerceIn(0, 3),
-                    onSelected = viewModel::setLogLevel
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.termux_terminal_view_key_logging_enabled_title),
-                    subtitle = if (state.terminalViewKeyLogging) stringResource(R.string.termux_terminal_view_key_logging_enabled_on) else stringResource(R.string.termux_terminal_view_key_logging_enabled_off),
-                    icon = Icons.Default.Tune,
-                    checked = state.terminalViewKeyLogging,
-                    onCheckedChange = viewModel::setTerminalViewKeyLogging
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.termux_plugin_error_notifications_enabled_title),
-                    subtitle = if (state.pluginErrorNotifications) stringResource(R.string.termux_plugin_error_notifications_enabled_on) else stringResource(R.string.termux_plugin_error_notifications_enabled_off),
-                    icon = Icons.Default.ErrorOutline,
-                    checked = state.pluginErrorNotifications,
-                    onCheckedChange = viewModel::setPluginErrorNotifications
-                )
-                SettingsSwitchTile(
-                    title = stringResource(R.string.termux_crash_report_notifications_enabled_title),
-                    subtitle = if (state.crashReportNotifications) stringResource(R.string.termux_crash_report_notifications_enabled_on) else stringResource(R.string.termux_crash_report_notifications_enabled_off),
-                    icon = Icons.Default.BugReport,
-                    checked = state.crashReportNotifications,
-                    onCheckedChange = viewModel::setCrashReportNotifications
-                )
+        BackHandler {
+            if (!isTwoPane) {
+                navigateBack()
+            } else if (licensesVisible) {
+                licensesVisible = false
+            } else {
+                onNavigateUp()
             }
+        }
 
-            if (state.apiInstalled || state.floatInstalled ||
-                state.taskerInstalled || state.widgetInstalled
-            ) {
-                SettingsSectionTitle(title = stringResource(R.string.settings_plugins))
-                SettingsCardGroup {
-                    if (state.apiInstalled) {
-                        SettingsDialogTile(
-                            leadingIcon = Icons.Default.Extension,
-                            title = stringResource(R.string.settings_plugin_api_log_level),
-                            options = logLevelLabels(),
-                            selectedIndex = state.apiLogLevel.coerceIn(0, 3),
-                            onSelected = { viewModel.setPluginLogLevel("api", it) }
+        if (isTwoPane) {
+            TwoPaneSettingsLayout(
+                sections = sections,
+                categories = categories,
+                entries = entries,
+                query = query,
+                onQueryChange = { query = it },
+                selected = effectiveSelected,
+                highlightedId = effectiveId,
+                licensesVisible = licensesVisible,
+                state = state,
+                viewModel = viewModel,
+                x11ViewModel = x11ViewModel,
+                onSelect = { selectedId = it },
+                onLicensesChange = { licensesVisible = it },
+                onNavigateUp = onNavigateUp,
+                onImportFont = onImportFont,
+                isWide = isWide,
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            val pane = when {
+                licensesVisible -> MobilePane.LICENSES
+                selectedId == SettingsCategoryId.ABOUT -> MobilePane.ABOUT
+                selectedId == SettingsCategoryId.X11 -> MobilePane.X11
+                selectedId != null -> MobilePane.DETAIL
+                else -> MobilePane.OVERVIEW
+            }
+            AnimatedContent(
+                targetState = pane,
+                transitionSpec = {
+                    if (targetState != MobilePane.OVERVIEW) {
+                        (slideInHorizontally { it / 4 } + fadeIn()) togetherWith
+                            (slideOutHorizontally { -it / 6 } + fadeOut())
+                    } else {
+                        (slideInHorizontally { -it / 4 } + fadeIn()) togetherWith
+                            (slideOutHorizontally { it / 6 } + fadeOut())
+                    }
+                },
+                label = "mobileSettingsTransition"
+            ) { currentPane ->
+                when (currentPane) {
+                    MobilePane.OVERVIEW -> SettingsOverviewScreen(
+                        sections = sections,
+                        categories = categories,
+                        entries = entries,
+                        query = query,
+                        onQueryChange = { query = it },
+                        selectedId = null,
+                        isTwoPane = false,
+                        onSelect = { selectedId = it },
+                        onNavigateUp = onNavigateUp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    MobilePane.DETAIL -> selected?.let { category ->
+                        MobileSettingsDetail(
+                            category = category,
+                            state = state,
+                            viewModel = viewModel,
+                            x11ViewModel = x11ViewModel,
+                            onBack = { selectedId = null },
+                            onImportFont = onImportFont,
+                            onOpenX11 = { selectedId = SettingsCategoryId.X11 },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
-                    if (state.floatInstalled) {
-                        SettingsDialogTile(
-                            leadingIcon = Icons.Default.Widgets,
-                            title = stringResource(R.string.settings_plugin_float_log_level),
-                            options = logLevelLabels(),
-                            selectedIndex = state.floatLogLevel.coerceIn(0, 3),
-                            onSelected = { viewModel.setPluginLogLevel("float", it) }
-                        )
-                    }
-                    if (state.taskerInstalled) {
-                        SettingsDialogTile(
-                            leadingIcon = Icons.Default.Tune,
-                            title = stringResource(R.string.settings_plugin_tasker_log_level),
-                            options = logLevelLabels(),
-                            selectedIndex = state.taskerLogLevel.coerceIn(0, 3),
-                            onSelected = { viewModel.setPluginLogLevel("tasker", it) }
-                        )
-                    }
-                    if (state.widgetInstalled) {
-                        SettingsDialogTile(
-                            leadingIcon = Icons.Default.Extension,
-                            title = stringResource(R.string.settings_plugin_widget_log_level),
-                            options = logLevelLabels(),
-                            selectedIndex = state.widgetLogLevel.coerceIn(0, 3),
-                            onSelected = { viewModel.setPluginLogLevel("widget", it) }
-                        )
-                    }
-                }
-            }
-
-            SettingsSectionTitle(title = stringResource(R.string.about_preference_title))
-            SettingsCardGroup {
-                SettingsListTile(
-                    leadingIcon = Icons.Default.DesktopWindows,
-                    title = stringResource(R.string.x11_settings_entry_title),
-                    subtitle = stringResource(R.string.x11_settings_entry_desc),
-                    trailingIcon = Icons.Default.ChevronRight,
-                    onClick = onX11Click
-                )
-                SettingsListTile(
-                    leadingIcon = Icons.Default.Info,
-                    title = stringResource(R.string.about_preference_title),
-                    subtitle = stringResource(R.string.about_preference_desc),
-                    trailingIcon = Icons.Default.ChevronRight,
-                    onClick = {
-                        try {
-                            onAboutClick()
-                        } catch (e: Exception) {
-                            Logger.logStackTraceWithMessage(
-                                "SettingsScreen",
-                                "About click failed", e
-                            )
-                        }
-                    }
-                )
-            }
-
-            // GPU status panel (spec 011): always visible, honest per family.
-            SettingsSectionTitle(title = stringResource(R.string.gpu_section_title))
-            SettingsCardGroup {
-                GpuStatusPanel(state = state, viewModel = viewModel)
-            }
-            SettingsSectionTitle(title = stringResource(R.string.llvmpipe_threads_title))
-            SettingsCardGroup {
-                SettingsSwitchTile(
-                    title = stringResource(R.string.llvmpipe_threads_enabled_title),
-                    subtitle = stringResource(R.string.llvmpipe_threads_subtitle),
-                    icon = Icons.Default.Tune,
-                    checked = state.llvmpipeThreadsEnabled,
-                    onCheckedChange = viewModel::setLlvmpipeThreadsEnabled
-                )
-                val configuredThreads = state.llvmpipeThreadsCount
-                    .coerceIn(1, LlvmpipeThreadsLibrary.MAX_THREADS)
-                val hostCores = state.hostCores.coerceIn(1, LlvmpipeThreadsLibrary.MAX_CORES)
-                val effectiveThreads = LlvmpipeSettingsPolicy.computeEffectiveThreads(
-                    hostCores,
-                    configuredThreads
-                )
-                SettingsSliderTile(
-                    title = stringResource(R.string.llvmpipe_threads_count_title),
-                    subtitle = stringResource(
-                        R.string.llvmpipe_threads_count_summary,
-                        configuredThreads,
-                        effectiveThreads,
-                        hostCores
-                    ),
-                    icon = Icons.Default.Tune,
-                    value = configuredThreads.toFloat(),
-                    valueRange = 1f..LlvmpipeThreadsLibrary.MAX_THREADS.toFloat(),
-                    steps = LlvmpipeThreadsLibrary.MAX_THREADS - 2,
-                    valueLabel = configuredThreads.toString(),
-                    onValueChangeFinished = {
-                        viewModel.setLlvmpipeThreadsCount(it.toInt())
-                    }
-                )
-                if (state.isGpuSolutionActive) {
-                    Text(
-                        text = stringResource(R.string.llvmpipe_threads_adreno_active),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    MobilePane.ABOUT -> AboutScreen(
+                        onBack = { selectedId = null },
+                        onNavigateToLicenses = { licensesVisible = true }
+                    )
+                    MobilePane.X11 -> X11SettingsScreen(
+                        viewModel = x11ViewModel,
+                        onNavigateUp = { selectedId = null }
+                    )
+                    MobilePane.LICENSES -> LicensesScreen(
+                        onBack = { licensesVisible = false }
                     )
                 }
             }
@@ -390,198 +221,569 @@ fun SettingsScreen(
     }
 }
 
-/**
- * GPU status panel (spec 011, RF-2, RF-6): the honest state line of the
- * detected family, the only-info motive when the panel is not actionable, the
- * «currently active» marker when a revert (uninstall) is offered, the progress
- * bar while the install/uninstall runs, and the Install/Uninstall buttons ONLY
- * when the action gate offers exactly that action (the buttons are absent, not
- * disabled, in only-information mode).
- */
+private enum class MobilePane { OVERVIEW, DETAIL, ABOUT, X11, LICENSES }
+
+/** Sections and their localized titles, in display order. */
 @Composable
-private fun GpuStatusPanel(
-    state: SettingsUiState,
-    viewModel: SettingsViewModel,
+private fun settingsSections(): List<SettingsSectionDef> = listOf(
+    SettingsSectionDef(
+        SettingsSectionId.PERSONALIZACION,
+        stringResource(R.string.settings_section_personalization)
+    ),
+    SettingsSectionDef(
+        SettingsSectionId.SISTEMA,
+        stringResource(R.string.settings_section_system)
+    ),
+    SettingsSectionDef(
+        SettingsSectionId.INFORMACION,
+        stringResource(R.string.settings_section_info)
+    )
+)
+
+/** Categories with localized text; keywords are non-visible search terms. */
+@Composable
+private fun settingsCategories(): List<SettingsCategoryDef> = listOf(
+    SettingsCategoryDef(
+        SettingsCategoryId.APPEARANCE,
+        stringResource(R.string.settings_category_appearance_title),
+        stringResource(R.string.settings_category_appearance_subtitle),
+        SettingsSectionId.PERSONALIZACION,
+        listOf("font", "fuente", "color", "tema", "appearance", "apariencia")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.TERMINAL,
+        stringResource(R.string.settings_category_terminal_title),
+        stringResource(R.string.settings_category_terminal_subtitle),
+        SettingsSectionId.SISTEMA,
+        listOf("extra keys", "margen", "enlaces", "images", "hyperlinks")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.KEYBOARD,
+        stringResource(R.string.settings_category_keyboard_title),
+        stringResource(R.string.settings_category_keyboard_subtitle),
+        SettingsSectionId.SISTEMA,
+        listOf("ime", "teclado", "keyboard", "soft")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.DEBUGGING,
+        stringResource(R.string.settings_category_debugging_title),
+        stringResource(R.string.settings_category_debugging_subtitle),
+        SettingsSectionId.SISTEMA,
+        listOf("log", "debug", "crash", "plugins", "notificaciones")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.EXPERIMENTAL,
+        stringResource(R.string.settings_category_experimental_title),
+        stringResource(R.string.settings_category_experimental_subtitle),
+        SettingsSectionId.SISTEMA,
+        listOf("renderer", "compose", "60hz", "experimental")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.GPU,
+        stringResource(R.string.settings_category_gpu_title),
+        stringResource(R.string.settings_category_gpu_subtitle),
+        SettingsSectionId.SISTEMA,
+        listOf("gpu", "virgl", "llvmpipe", "adreno", "mesa")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.X11,
+        stringResource(R.string.settings_category_x11_title),
+        stringResource(R.string.settings_category_x11_subtitle),
+        SettingsSectionId.SISTEMA,
+        listOf("x11", "display", "lorie", "fullscreen", "touch")
+    ),
+    SettingsCategoryDef(
+        SettingsCategoryId.ABOUT,
+        stringResource(R.string.settings_category_about_title),
+        stringResource(R.string.settings_category_about_subtitle),
+        SettingsSectionId.INFORMACION,
+        listOf("about", "version", "licencias", "licenses")
+    )
+)
+
+/** Individual settings reachable from search, each jumping to its category. */
+@Composable
+private fun settingsSearchEntries(categories: List<SettingsCategoryDef>): List<SearchableSettingEntry> {
+    fun entry(
+        id: String,
+        title: String,
+        subtitle: String,
+        categoryId: SettingsCategoryId,
+        vararg keywords: String
+    ) = SearchableSettingEntry(id, title, subtitle, categoryId, keywords.toList())
+
+    return listOf(
+        entry(
+            "font_size", stringResource(R.string.font_size),
+            stringResource(R.string.font_size_desc), SettingsCategoryId.APPEARANCE, "fuente", "text"
+        ),
+        entry(
+            "font", stringResource(R.string.terminal_font),
+            stringResource(R.string.terminal_font_desc), SettingsCategoryId.APPEARANCE, "ttf", "otf"
+        ),
+        entry(
+            "color_scheme", stringResource(R.string.use_custom_color_scheme),
+            stringResource(R.string.use_custom_color_scheme_desc), SettingsCategoryId.APPEARANCE, "theme"
+        ),
+        entry(
+            "extra_keys", stringResource(R.string.show_extra_keys),
+            stringResource(R.string.show_extra_keys_desc), SettingsCategoryId.TERMINAL, "toolbar"
+        ),
+        entry(
+            "soft_keyboard", stringResource(R.string.termux_soft_keyboard_enabled_title),
+            stringResource(R.string.action_toggle_soft_keyboard), SettingsCategoryId.KEYBOARD, "ime"
+        ),
+        entry(
+            "log_level", stringResource(R.string.termux_log_level_title),
+            stringResource(R.string.termux_debugging_preferences_title), SettingsCategoryId.DEBUGGING, "verbose"
+        ),
+        entry(
+            "renderer", stringResource(R.string.native_compose_renderer),
+            stringResource(R.string.native_compose_renderer_desc), SettingsCategoryId.EXPERIMENTAL, "canvas"
+        ),
+        entry(
+            "gpu", stringResource(R.string.gpu_section_title),
+            stringResource(R.string.gpu_virgl_switch_title), SettingsCategoryId.GPU, "virgl", "llvmpipe"
+        ),
+        entry(
+            "x11", stringResource(R.string.x11_settings_screen_title),
+            stringResource(R.string.x11_settings_entry_desc), SettingsCategoryId.X11, "lorie", "display"
+        ),
+        entry(
+            "about", stringResource(R.string.about_preference_title),
+            stringResource(R.string.about_preference_desc), SettingsCategoryId.ABOUT, "version"
+        )
+    )
+}
+
+/** Mobile overview: top bar, search field and grouped category cards. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsOverviewScreen(
+    sections: List<SettingsSectionDef>,
+    categories: List<SettingsCategoryDef>,
+    entries: List<SearchableSettingEntry>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedId: SettingsCategoryId?,
+    isTwoPane: Boolean,
+    onSelect: (SettingsCategoryId) -> Unit,
+    onNavigateUp: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-        Text(
-            text = gpuStateText(stateKey = state.gpuStatusLine, model = state.gpuModel),
-            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (state.gpuReasonKey != null) {
-            Text(
-                text = gpuReasonText(state.gpuReasonKey),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-        if (state.gpuActionType == GpuPanelAction.UNINSTALL) {
-            Text(
-                text = stringResource(R.string.gpu_solution_active),
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-        if (state.gpuBusy) {
-            Text(
-                text = stringResource(R.string.gpu_action_running),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp)
-            )
-            LinearProgressIndicator(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp)
-            )
-        }
-        val buttonLabel = when (state.gpuActionType) {
-            GpuPanelAction.INSTALL -> stringResource(R.string.gpu_install_button)
-            GpuPanelAction.UNINSTALL -> stringResource(R.string.gpu_uninstall_button)
-            else -> null
-        }
-        if (buttonLabel != null) {
-            Button(
-                enabled = !state.gpuBusy,
-                onClick = {
-                    if (state.gpuActionType == GpuPanelAction.INSTALL)
-                        viewModel.onGpuInstallRequested()
-                    else
-                        viewModel.onGpuUninstallRequested()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
+        rememberTopAppBarState()
+    )
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            MediumTopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.title_activity_termux_settings),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
-                modifier = Modifier.padding(top = 12.dp)
-            ) {
-                Text(text = buttonLabel)
-            }
+                navigationIcon = {
+                    IconButton(onClick = onNavigateUp) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.action_go_back)
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                )
+            )
         }
-
-        VirglSwitchRow(state = state, viewModel = viewModel)
+    ) { innerPadding ->
+        SettingsCategoryListBody(
+            sections = sections,
+            categories = categories,
+            entries = entries,
+            query = query,
+            onQueryChange = onQueryChange,
+            selectedId = selectedId,
+            isTwoPane = isTwoPane,
+            onSelect = onSelect,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + 4.dp,
+                bottom = 28.dp
+            ),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding()
+        )
     }
 }
 
-/**
- * VirGL lever (spec 013, RF-2/RF-6/RF-7): the switch plus the honest liveness
- * line (alive / not running / failed) and the exclusivity gate message when
- * the last toggle was refused. Available on every family — the KGSL route
- * stays marked as preferred by its own state line and install button.
- */
+/** Shared list body for the mobile overview and the left pane of two-pane mode. */
 @Composable
-private fun VirglSwitchRow(
-    state: SettingsUiState,
-    viewModel: SettingsViewModel,
+private fun SettingsCategoryListBody(
+    sections: List<SettingsSectionDef>,
+    categories: List<SettingsCategoryDef>,
+    entries: List<SearchableSettingEntry>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selectedId: SettingsCategoryId?,
+    isTwoPane: Boolean,
+    onSelect: (SettingsCategoryId) -> Unit,
+    contentPadding: PaddingValues,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.padding(top = 12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.gpu_virgl_switch_title),
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(R.string.gpu_virgl_switch_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
+    val matchingCategories = SettingsCatalog.filterCategories(categories, query)
+    val matchingEntries = SettingsCatalog.filterEntries(entries, query)
+    val isSearching = query.isNotBlank()
+
+    LazyColumn(
+        modifier = modifier,
+        contentPadding = contentPadding,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        item {
+            SettingsSearchBar(
+                query = query,
+                onQueryChange = onQueryChange,
+                placeholder = stringResource(R.string.settings_search_placeholder),
+                clearLabel = stringResource(R.string.settings_search_clear),
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+        }
+
+        if (isSearching) {
+            if (matchingCategories.isEmpty() && matchingEntries.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SearchOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(40.dp)
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.settings_search_empty, query),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            } else {
+                if (matchingCategories.isNotEmpty()) {
+                    item {
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.settings_search_categories_header)
+                        )
+                    }
+                    itemsIndexed(matchingCategories, key = { _, cat -> cat.id.name }) { index, category ->
+                        SettingsCategoryRow(
+                            category = category,
+                            subtitle = category.subtitle,
+                            icon = SettingsCategoryIcon(category.id),
+                            isSelected = selectedId == category.id,
+                            isTwoPane = isTwoPane,
+                            shape = groupedCardShape(index, matchingCategories.size),
+                            onClick = { onSelect(category.id) }
+                        )
+                    }
+                }
+                if (matchingEntries.isNotEmpty()) {
+                    item {
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.settings_search_results_header)
+                        )
+                    }
+                    itemsIndexed(matchingEntries, key = { _, entry -> entry.id }) { index, setting ->
+                        val owner = categories.firstOrNull { it.id == setting.categoryId }
+                        SettingsActionRow(
+                            title = setting.title,
+                            subtitle = setting.subtitle,
+                            icon = SettingsCategoryIcon(setting.categoryId),
+                            badge = owner?.title.orEmpty(),
+                            shape = groupedCardShape(index, matchingEntries.size),
+                            onClick = { onSelect(setting.categoryId) }
+                        )
+                    }
+                }
             }
-            Switch(
-                checked = state.virglSolutionActive,
-                enabled = !state.virglBusy && !state.gpuBusy,
-                onCheckedChange = { viewModel.onVirglSwitchRequested(it) }
+        } else {
+            sections.forEach { section ->
+                val group = SettingsCatalog.categoriesForSection(categories, section.id)
+                if (group.isNotEmpty()) {
+                    item(key = "header_${section.id.name}") {
+                        SettingsSectionHeader(title = section.title)
+                    }
+                    itemsIndexed(group, key = { _, cat -> cat.id.name }) { index, category ->
+                        SettingsCategoryRow(
+                            category = category,
+                            subtitle = category.subtitle,
+                            icon = SettingsCategoryIcon(category.id),
+                            isSelected = selectedId == category.id,
+                            isTwoPane = isTwoPane,
+                            shape = groupedCardShape(index, group.size),
+                            onClick = { onSelect(category.id) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Mobile detail: the shell owns the top bar, the category owns its content. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MobileSettingsDetail(
+    category: SettingsCategoryDef,
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    x11ViewModel: X11SettingsViewModel,
+    onBack: () -> Unit,
+    onImportFont: () -> Unit,
+    onOpenX11: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(
+        rememberTopAppBarState()
+    )
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        topBar = {
+            MediumTopAppBar(
+                title = {
+                    Text(
+                        text = category.title,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.action_go_back)
+                        )
+                    }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground
+                )
             )
         }
-        Text(
-            text = virglLivenessText(state),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
-        )
-        Text(
-            text = stringResource(R.string.gpu_virgl_switch_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp)
-        )
-        if (state.virglReasonKey != null) {
-            Text(
-                text = virglGateReasonText(state.virglReasonKey),
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 4.dp)
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+        ) {
+            SettingsDetailContent(
+                category = category,
+                state = state,
+                viewModel = viewModel,
+                x11ViewModel = x11ViewModel,
+                onImportFont = onImportFont,
+                onOpenX11 = onOpenX11
             )
         }
-        if (state.virglBusy) {
-            LinearProgressIndicator(
+    }
+}
+
+/** Dispatches a category to its single dedicated content composable. */
+@Composable
+private fun SettingsDetailContent(
+    category: SettingsCategoryDef,
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    x11ViewModel: X11SettingsViewModel,
+    onImportFont: () -> Unit,
+    onOpenX11: () -> Unit
+) {
+    when (category.id) {
+        SettingsCategoryId.APPEARANCE -> AppearanceSettingsScreen(
+            state = state,
+            viewModel = viewModel,
+            onImportFont = onImportFont
+        )
+        SettingsCategoryId.TERMINAL -> TerminalSettingsScreen(state = state, viewModel = viewModel)
+        SettingsCategoryId.KEYBOARD -> KeyboardSettingsScreen(
+            state = state,
+            viewModel = viewModel,
+            onOpenX11 = onOpenX11
+        )
+        SettingsCategoryId.DEBUGGING -> DebuggingSettingsScreen(state = state, viewModel = viewModel)
+        SettingsCategoryId.EXPERIMENTAL -> ExperimentalSettingsScreen(
+            state = state,
+            viewModel = viewModel
+        )
+        SettingsCategoryId.GPU -> GpuSettingsScreen(state = state, viewModel = viewModel)
+        else -> Unit
+    }
+}
+
+/** Tablet and PC: category list on the left, detail on the right. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TwoPaneSettingsLayout(
+    sections: List<SettingsSectionDef>,
+    categories: List<SettingsCategoryDef>,
+    entries: List<SearchableSettingEntry>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    selected: SettingsCategoryDef?,
+    highlightedId: SettingsCategoryId?,
+    licensesVisible: Boolean,
+    state: SettingsUiState,
+    viewModel: SettingsViewModel,
+    x11ViewModel: X11SettingsViewModel,
+    onSelect: (SettingsCategoryId) -> Unit,
+    onLicensesChange: (Boolean) -> Unit,
+    onNavigateUp: () -> Unit,
+    onImportFont: () -> Unit,
+    isWide: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .navigationBarsPadding()
+            .padding(end = 16.dp, bottom = 16.dp)
+    ) {
+        SettingsOverviewScreen(
+            sections = sections,
+            categories = categories,
+            entries = entries,
+            query = query,
+            onQueryChange = onQueryChange,
+            selectedId = if (licensesVisible) SettingsCategoryId.ABOUT else highlightedId,
+            isTwoPane = true,
+            onSelect = { id ->
+                onLicensesChange(false)
+                onSelect(id)
+            },
+            onNavigateUp = onNavigateUp,
+            modifier = Modifier
+                .widthIn(min = 280.dp, max = if (isWide) 360.dp else 300.dp)
+                .fillMaxHeight()
+        )
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .statusBarsPadding()
+                .padding(top = 12.dp)
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
-            )
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (licensesVisible) {
+                        stringResource(R.string.licenses_title)
+                    } else {
+                        selected?.title.orEmpty()
+                    },
+                    color = MaterialTheme.colorScheme.onBackground,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                IconButton(
+                    onClick = {
+                        if (licensesVisible) onLicensesChange(false) else onNavigateUp()
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_go_back),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    val detailModifier = Modifier
+                        .fillMaxHeight()
+                        .then(if (isWide) Modifier.widthIn(max = 900.dp) else Modifier.fillMaxWidth())
+                    // Screens with their own scroll container (About, Licenses,
+                    // X11) must NOT be nested inside another verticalScroll:
+                    // that gives them infinite height and crashes Compose.
+                    when {
+                        licensesVisible -> LicensesScreen(
+                            onBack = { onLicensesChange(false) },
+                            embedded = true,
+                            modifier = detailModifier
+                        )
+                        selected?.id == SettingsCategoryId.ABOUT -> AboutScreen(
+                            onBack = {},
+                            onNavigateToLicenses = { onLicensesChange(true) },
+                            embedded = true,
+                            modifier = detailModifier
+                        )
+                        selected?.id == SettingsCategoryId.X11 -> X11SettingsScreen(
+                            viewModel = x11ViewModel,
+                            onNavigateUp = {},
+                            embedded = true,
+                            modifier = detailModifier
+                        )
+                        else -> Column(
+                            modifier = detailModifier
+                                .verticalScroll(rememberScrollState())
+                                .padding(if (isWide) 20.dp else 12.dp)
+                        ) {
+                            selected?.let { category ->
+                                SettingsDetailContent(
+                                    category = category,
+                                    state = state,
+                                    viewModel = viewModel,
+                                    x11ViewModel = x11ViewModel,
+                                    onImportFont = onImportFont,
+                                    onOpenX11 = { onSelect(SettingsCategoryId.X11) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
-    }
-}
-
-/** Honest liveness line of the VirGL server (RF-2(c)/RF-7, no guessing). */
-@Composable
-private fun virglLivenessText(state: SettingsUiState): String {
-    if (!state.virglSolutionActive)
-        return stringResource(R.string.gpu_virgl_switch_subtitle_inactive)
-    return when {
-        state.virglServerAlive -> stringResource(R.string.gpu_virgl_server_alive)
-        state.virglReasonKey != null -> stringResource(R.string.gpu_virgl_server_failed)
-        else -> stringResource(R.string.gpu_virgl_server_down)
-    }
-}
-
-/** Map a [VirglLibrary.REASON_*] onto its gate message (RF-6). */
-@Composable
-private fun virglGateReasonText(reasonKey: String): String {
-    return when (reasonKey) {
-        VirglLibrary.REASON_VIRGL_ACTIVE ->
-            stringResource(R.string.gpu_virgl_gate_virgl_active)
-        else -> stringResource(R.string.gpu_virgl_gate_kgsl_active)
-    }
-}
-
-/** Map a [GpuDetectionLibrary.STATE_KEY_*] onto the honest panel line (RF-2). */
-@Composable
-private fun gpuStateText(stateKey: String, model: String): String {
-    if (stateKey.isEmpty())
-        return stringResource(R.string.gpu_state_evaluating)
-    return when (stateKey) {
-        GpuDetectionLibrary.STATE_KEY_ADRENO_KGSL ->
-            if (model.isEmpty()) stringResource(R.string.gpu_state_adreno_kgsl)
-            else stringResource(R.string.gpu_state_adreno_kgsl_model, model)
-        GpuDetectionLibrary.STATE_KEY_ADRENO_OTHER ->
-            stringResource(R.string.gpu_state_adreno_other)
-        GpuDetectionLibrary.STATE_KEY_MALI -> stringResource(R.string.gpu_state_mali)
-        GpuDetectionLibrary.STATE_KEY_POWERVR -> stringResource(R.string.gpu_state_powervr)
-        else -> stringResource(R.string.gpu_state_unknown)
-    }
-}
-
-/** Map a [GpuDetectionLibrary.REASON_*] onto its motive line (RF-6). */
-@Composable
-private fun gpuReasonText(reasonKey: String?): String {
-    if (reasonKey == null)
-        return stringResource(R.string.gpu_reason_no_gpu_data)
-    return when (reasonKey) {
-        GpuDetectionLibrary.REASON_ROOTFS_NOT_INSTALLED ->
-            stringResource(R.string.gpu_reason_rootfs_not_installed)
-        GpuDetectionLibrary.REASON_MESA_VERSION_MISMATCH ->
-            stringResource(R.string.gpu_reason_mesa_version_mismatch)
-        GpuDetectionLibrary.REASON_FAMILY_UNSUPPORTED ->
-            stringResource(R.string.gpu_reason_family_unsupported)
-        GpuDetectionLibrary.REASON_UNRECOGNIZED_GPU ->
-            stringResource(R.string.gpu_reason_unrecognized_gpu)
-        else -> stringResource(R.string.gpu_reason_no_gpu_data)
     }
 }

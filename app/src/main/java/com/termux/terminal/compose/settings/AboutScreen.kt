@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -44,10 +45,6 @@ import com.termux.shared.android.PackageUtils
 import com.termux.shared.interact.ShareUtils
 import com.termux.shared.termux.TermuxConstants
 import com.termux.shared.termux.TermuxUtils
-import com.termux.terminal.compose.SettingsBadge
-import com.termux.terminal.compose.SettingsCardGroup
-import com.termux.terminal.compose.SettingsListTile
-import com.termux.terminal.compose.SettingsSectionTitle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,9 +84,11 @@ private data class DebianInfo(
 fun AboutScreen(
     onBack: () -> Unit,
     onNavigateToLicenses: () -> Unit = {},
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** True when the adaptive settings shell supplies the top bar and back handling. */
+    embedded: Boolean = false
 ) {
-    BackHandler(onBack = onBack)
+    if (!embedded) BackHandler(onBack = onBack)
     val context = LocalContext.current
 
     val versionName = remember { PackageUtils.getVersionNameForPackage(context) }
@@ -158,7 +157,7 @@ fun AboutScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!embedded) TopAppBar(
                 title = {
                     Text(
                         text = stringResource(R.string.about_preference_title),
@@ -222,13 +221,14 @@ fun AboutScreen(
                 }
             )
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.background,
+        contentWindowInsets = if (embedded) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(if (embedded) PaddingValues() else innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -262,18 +262,17 @@ fun AboutScreen(
                 }
             }
             item {
-                SettingsCardGroup {
-                    SettingsListTile(
-                        leadingIcon = Icons.Default.Description,
-                        title = stringResource(R.string.about_proot_uses_debian),
-                        subtitle = stringResource(R.string.about_fork_subtitle),
-                        onClick = {}
-                    )
-                }
+                SettingsActionRow(
+                    icon = Icons.Default.Description,
+                    title = stringResource(R.string.about_proot_uses_debian),
+                    subtitle = stringResource(R.string.about_fork_subtitle),
+                    shape = groupedCardShape(0, 1),
+                    onClick = {}
+                )
             }
 
             item {
-                SettingsSectionTitle(title = stringResource(R.string.about_section_developer))
+                SettingsSectionHeader(title = stringResource(R.string.about_section_developer))
                 DeveloperCard(
                     onWebsiteClick = { openUrl(WEBSITE_APP_URL) },
                     onGithubClick = { openUrl(GITHUB_DEV_URL) }
@@ -281,57 +280,41 @@ fun AboutScreen(
             }
 
             item {
-                SettingsSectionTitle(title = stringResource(R.string.about_section_useful_links))
-                SettingsCardGroup {
-                    SettingsListTile(
-                        leadingIcon = Icons.Default.Description,
+                SettingsSectionHeader(title = stringResource(R.string.about_section_useful_links))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    SettingsActionRow(
+                        icon = Icons.Default.Description,
                         title = stringResource(R.string.open_source_licenses),
                         subtitle = stringResource(R.string.about_third_party_library),
-                        trailingIcon = Icons.Default.ChevronRight,
+                        shape = groupedCardShape(0, 5),
                         onClick = onNavigateToLicenses
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    SettingsListTile(
-                        leadingIcon = Icons.Default.Code,
+                    SettingsActionRow(
+                        icon = Icons.Default.Code,
                         title = stringResource(R.string.about_view_repository),
                         subtitle = stringResource(R.string.about_repository_name),
-                        trailingIcon = Icons.Default.ChevronRight,
+                        shape = groupedCardShape(1, 5),
                         onClick = { openUrl(GITHUB_REPO_URL) }
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    SettingsListTile(
-                        leadingIcon = Icons.AutoMirrored.Filled.MenuBook,
+                    SettingsActionRow(
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
                         title = stringResource(R.string.about_view_wiki),
                         subtitle = stringResource(R.string.about_wiki_url),
-                        trailingIcon = Icons.Default.ChevronRight,
+                        shape = groupedCardShape(2, 5),
                         onClick = { openUrl(TermuxConstants.TERMUX_WIKI_URL) }
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    SettingsListTile(
-                        leadingIcon = Icons.Default.BugReport,
+                    SettingsActionRow(
+                        icon = Icons.Default.BugReport,
                         title = stringResource(R.string.about_report_issue),
                         subtitle = stringResource(R.string.about_issues_path),
-                        trailingIcon = Icons.Default.ChevronRight,
+                        shape = groupedCardShape(3, 5),
                         onClick = { openUrl(GITHUB_ISSUES_URL) }
                     )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant
-                    )
-                    SettingsListTile(
-                        leadingIcon = Icons.Default.Description,
+                    SettingsActionRow(
+                        icon = Icons.Default.Description,
                         title = stringResource(R.string.about_license_gplv3),
                         subtitle = stringResource(R.string.about_open_source_software),
-                        trailingIcon = Icons.Default.ChevronRight,
+                        shape = groupedCardShape(4, 5),
                         onClick = { openUrl(GITHUB_LICENSE_URL) }
                     )
                 }

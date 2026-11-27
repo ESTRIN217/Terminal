@@ -59,7 +59,12 @@ class X11TabController(
     private var keyInput: InputEventSender? = null
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
-        runWithView { it.reloadPreferences(prefsSettings) }
+        runWithView {
+            it.reloadPreferences(prefsSettings)
+            // Spec 036 RF-5: like lorie's standalone, re-measure so a resolution
+            // or scale change is applied to an already connected tab.
+            it.triggerCallback()
+        }
         syncKeyInputPrefs()
     }
 
@@ -152,7 +157,10 @@ class X11TabController(
 
     override fun onPreferencesChanged(tag: String, key: String?) {
         if (!matches(tag)) return
-        runWithView { it.reloadPreferences(prefsSettings) }
+        runWithView {
+            it.reloadPreferences(prefsSettings)
+            it.triggerCallback()
+        }
     }
 
     override fun onCustomAction(tag: String, what: String?) {

@@ -525,4 +525,33 @@
     <string name="llvmpipe_threads_count_title">Thread count</string>
     <string name="llvmpipe_threads_count_summary">%1$d threads (effective: %2$d on %3$d cores)</string>
 
+    <!-- Spec 034: adaptive settings shell -->
+    <string name="settings_section_personalization">Personalization</string>
+    <string name="settings_section_system">System and tools</string>
+    <string name="settings_section_info">Information</string>
+    <string name="settings_category_general_title">General settings</string>
+    <string name="settings_category_general_subtitle">All current options in one place</string>
+    <string name="settings_category_appearance_title">Appearance</string>
+    <string name="settings_category_appearance_subtitle">Font, size and colors</string>
+    <string name="settings_category_terminal_title">Terminal</string>
+    <string name="settings_category_terminal_subtitle">Extra keys and margins</string>
+    <string name="settings_category_keyboard_title">Keyboard</string>
+    <string name="settings_category_keyboard_subtitle">Virtual keyboard and extra keys</string>
+    <string name="settings_category_debugging_title">Debugging</string>
+    <string name="settings_category_debugging_subtitle">Logs and notifications</string>
+    <string name="settings_category_experimental_title">Experimental</string>
+    <string name="settings_category_experimental_subtitle">Native renderer, refresh, links and images</string>
+    <string name="settings_category_gpu_title">GPU</string>
+    <string name="settings_category_gpu_subtitle">Status, VirGL and llvmpipe</string>
+    <string name="settings_category_x11_title">X11</string>
+    <string name="settings_category_x11_subtitle">Display, pointer and keyboard</string>
+    <string name="settings_category_about_title">About</string>
+    <string name="settings_category_about_subtitle">Version, licenses and links</string>
+    <string name="settings_search_placeholder">Search settings</string>
+    <string name="settings_search_clear">Clear search</string>
+    <string name="settings_search_empty">No settings found for \"%1$s\"</string>
+    <string name="settings_search_categories_header">Categories</string>
+    <string name="settings_search_results_header">Matching options</string>
+    <string name="x11_settings_touch_mode_embedded_note">The embedded X11 tab always uses direct touch. The input mode option only applies to the standalone server and is not offered here. The stored value is kept unchanged.</string>
+
 </resources>

@@ -1,6 +1,12 @@
 # Spec 017 — Ajustes de X11 dentro de la app
 
-Estado: implementada y verificada en dispositivo (2026-10-25)
+Estado: implementada; verificación en dispositivo acotada (2026-10-25, corregida 2026-11-26 por spec 036)
+
+**Aclaración (spec 036):** la verificación en dispositivo de 2026-10-25 cubrió
+persistencia, defaults, validación y estado de la UI. No cubrió el efecto real
+en la pestaña X11 integrada de `fullscreen`, `forceOrientation`, `touchMode` ni
+`showAdditionalKbd`: esos valores solo los consume el `MainActivity`
+independiente, que esta app no abre. Ver `specs/036-ajustes-x11-efectivos/`.
 
 ## Contexto y objetivo
 

@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -18,9 +19,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.termux.R
 import com.termux.shared.interact.ShareUtils
-import com.termux.terminal.compose.SettingsCardGroup
-import com.termux.terminal.compose.SettingsListTile
-import com.termux.terminal.compose.SettingsSectionTitle
 
 private data class LicenseInfo(
     val name: String,
@@ -66,14 +64,16 @@ private fun licenses(): List<LicenseInfo> = listOf(
 @Composable
 fun LicensesScreen(
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** True when the adaptive settings shell supplies the top bar and back handling. */
+    embedded: Boolean = false
 ) {
-    BackHandler(onBack = onBack)
+    if (!embedded) BackHandler(onBack = onBack)
     val context = LocalContext.current
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (!embedded) TopAppBar(
                 title = {
                     Text(
                         text = stringResource(R.string.licenses_title),
@@ -86,40 +86,35 @@ fun LicensesScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Volver"
+                            contentDescription = stringResource(R.string.action_go_back)
                         )
                     }
                 }
             )
         },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.background,
+        contentWindowInsets = if (embedded) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         modifier = modifier.fillMaxSize()
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(if (embedded) PaddingValues() else innerPadding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                SettingsSectionTitle(title = stringResource(R.string.open_source_licenses))
+                SettingsSectionHeader(title = stringResource(R.string.open_source_licenses))
                 val licenses = licenses()
-                SettingsCardGroup {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     licenses.forEachIndexed { index, license ->
-                        SettingsListTile(
-                            leadingIcon = Icons.Default.Description,
+                        SettingsActionRow(
+                            icon = Icons.Default.Description,
                             title = license.name,
                             subtitle = license.detail,
-                            trailingIcon = Icons.Default.ChevronRight,
+                            shape = groupedCardShape(index, licenses.size),
                             onClick = { ShareUtils.openUrl(context, license.url) }
                         )
-                        if (index < licenses.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant
-                            )
-                        }
                     }
                 }
             }

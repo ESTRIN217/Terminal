@@ -431,4 +431,33 @@
     <string name="x11_settings_filter_winkey_desc">Ignorar a tecla Win (Meta) interceptada; requer o serviço de acessibilidade</string>
     <string name="action_accept">OK</string>
 
+    <!-- Spec 034: estrutura adaptativa de Ajustes -->
+    <string name="settings_section_personalization">Personalização</string>
+    <string name="settings_section_system">Sistema e ferramentas</string>
+    <string name="settings_section_info">Informação</string>
+    <string name="settings_category_general_title">Ajustes gerais</string>
+    <string name="settings_category_general_subtitle">Todas as opções atuais em um só lugar</string>
+    <string name="settings_category_appearance_title">Aparência</string>
+    <string name="settings_category_appearance_subtitle">Fonte, tamanho e cores</string>
+    <string name="settings_category_terminal_title">Terminal</string>
+    <string name="settings_category_terminal_subtitle">Teclas extras e margens</string>
+    <string name="settings_category_keyboard_title">Teclado</string>
+    <string name="settings_category_keyboard_subtitle">Teclado virtual e teclas adicionais</string>
+    <string name="settings_category_debugging_title">Depuração</string>
+    <string name="settings_category_debugging_subtitle">Registros e notificações</string>
+    <string name="settings_category_experimental_title">Experimental</string>
+    <string name="settings_category_experimental_subtitle">Renderizador nativo, atualização, links e imagens</string>
+    <string name="settings_category_gpu_title">GPU</string>
+    <string name="settings_category_gpu_subtitle">Estado, VirGL e llvmpipe</string>
+    <string name="settings_category_x11_title">X11</string>
+    <string name="settings_category_x11_subtitle">Tela, ponteiro e teclado</string>
+    <string name="settings_category_about_title">Sobre</string>
+    <string name="settings_category_about_subtitle">Versão, licenças e links</string>
+    <string name="settings_search_placeholder">Buscar ajustes</string>
+    <string name="settings_search_clear">Limpar busca</string>
+    <string name="settings_search_empty">Nenhum ajuste encontrado para «%1$s»</string>
+    <string name="settings_search_categories_header">Categorias</string>
+    <string name="settings_search_results_header">Opções encontradas</string>
+    <string name="x11_settings_touch_mode_embedded_note">A aba X11 integrada sempre usa toque direto. O modo de entrada só se aplica ao servidor independente e não é oferecido aqui. O valor salvo permanece inalterado.</string>
+
 </resources>

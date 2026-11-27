@@ -63,3 +63,7 @@ Estado: aprobado (2026-10-25, junto a la spec)
     "0x0" rechazado sin persistir (RF-7) y un cambio (`touchMode`/
     `showAdditionalKbd`) reflejado en pestaña X11 conectada sin reiniciar
     (RF-8). `MEMORY.md` y estado de spec/plan anotados.
+  - **Corrección 2026-11-26 (spec 036):** lo verificable fue la persistencia y
+    el estado de la UI, NO el efecto de `touchMode`/`showAdditionalKbd` en la
+    pestaña integrada. Esa afirmación era incorrecta y queda acotada aquí y en
+    el encabezado de la spec.

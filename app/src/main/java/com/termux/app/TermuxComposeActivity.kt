@@ -7,9 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
@@ -18,6 +20,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.ListView
 import android.widget.Toast
@@ -27,6 +32,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -91,6 +97,9 @@ import com.termux.terminal.compose.TermuxMainScreen
 import com.termux.terminal.compose.TermuxSessionUiModel
 import com.termux.terminal.compose.TermuxViewModel
 import com.termux.terminal.compose.TerminalViewRegistry
+import com.termux.terminal.x11.X11EmbeddedSettingsPolicy
+import com.termux.x11.LorieApp
+import com.termux.x11.Prefs
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.ShortcutInfoCompat
@@ -200,6 +209,15 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     private lateinit var mTerminalSessionClient: ComposeTerminalSessionClient
     private lateinit var mTerminalViewClient: ComposeTerminalViewClient
 
+    /**
+     * Lorie preference store used by the embedded X11 tabs (spec 036). The app
+     * is hosted by [LorieApp], so this is the same store the tabs read.
+     */
+    private var mX11Prefs: Prefs? = null
+
+    /** Re-applies window settings when X11 preferences change in Settings. */
+    private var mX11PrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     /** Whether the Volume Down key is currently held (virtual Ctrl). */
     private var mVirtualControlKeyDown = false
 
@@ -251,6 +269,8 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
         mProperties = TermuxAppSharedProperties.getProperties()
         mPreferences = TermuxAppSharedPreferences.build(this, true)
         mViewModel = ViewModelProvider(this)[TermuxViewModel::class.java]
+        // Lazily resolved here: `application` is not attached during construction.
+        mX11Prefs = (application as? LorieApp)?.getPrefs(application as LorieApp)
         mTerminalSessionClient = ComposeTerminalSessionClient(mViewModel, ::removeSession)
         mTerminalViewClient = ComposeTerminalViewClient(mViewModel, mProperties, ::removeSession, ::showMoreMenu, ::handleOpenLink)
 
@@ -265,11 +285,17 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
 
         // Load configurations from preferences into the ViewModel
         loadExtraKeysConfig()
-        mViewModel.setExtraKeysVisible(mPreferences.shouldShowTerminalToolbar())
+        applyCurrentX11DisplaySettings()
         mViewModel.setFontSize(mPreferences.getFontSize().toFloat())
         mViewModel.setNativeRenderer(mPreferences.isNativeComposeRendererEnabled())
         mViewModel.setHyperlinksEnabled(mPreferences.isTerminalHyperlinksEnabled())
         mViewModel.setImagesEnabled(mPreferences.isTerminalImagesEnabled())
+
+        // Spec 036: react to X11 preference changes made in the Settings activity.
+        mX11PrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            runOnUiThread { applyCurrentX11DisplaySettings() }
+        }
+        mX11Prefs?.get()?.registerOnSharedPreferenceChangeListener(mX11PrefsListener)
 
         val serviceIntent = Intent(this, TermuxService::class.java)
         startService(serviceIntent)
@@ -288,6 +314,12 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
                 TerminalFontLoader.resolve(this@TermuxComposeActivity, fontId)
             }
             TermuxExpressiveTheme(terminalTypeface = terminalTypeface) {
+                // Spec 036: window effects follow the active tab, including tab switches.
+                LaunchedEffect(Unit) {
+                    mViewModel.uiState.collect { uiState ->
+                        applyX11DisplaySettings(uiState.activeSessionModel is TermuxSessionUiModel.X11)
+                    }
+                }
                 val useCustomColorScheme = mPreferences.shouldUseCustomColorScheme()
                 val customColorScheme = remember(mPaletteRevision, useCustomColorScheme) {
                     if (useCustomColorScheme) TerminalColorSchemeLoader.load() else null
@@ -355,6 +387,70 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
         }
     }
 
+    /** Re-applies X11 display rules using the currently active session. */
+    private fun applyCurrentX11DisplaySettings() {
+        applyX11DisplaySettings(
+            mViewModel.uiState.value.activeSessionModel is TermuxSessionUiModel.X11
+        )
+    }
+
+    /**
+     * Applies lorie preferences that affect the window of the embedded X11 tab
+     * (spec 036 RF-1..RF-3). Never recreates the activity or touches sessions.
+     *
+     * @param activeIsX11 Whether the focused tab is an X11 session.
+     */
+    private fun applyX11DisplaySettings(activeIsX11: Boolean) {
+        val prefs = mX11Prefs ?: return
+
+        val fullscreen = X11EmbeddedSettingsPolicy.fullscreenFor(
+            activeIsX11,
+            runCatching { prefs.fullscreen.get() }.getOrDefault(false)
+        )
+        applySystemBars(fullscreen)
+
+        val orientation = if (activeIsX11) {
+            runCatching { prefs.forceOrientation.get() }.getOrDefault("auto")
+        } else {
+            "auto"
+        }
+        val requested = X11EmbeddedSettingsPolicy.orientationFor(orientation)
+        if (requestedOrientation != requested) requestedOrientation = requested
+
+        val x11ExtraKeys = runCatching { prefs.showAdditionalKbd.get() }.getOrDefault(false)
+        mViewModel.setExtraKeysVisible(
+            X11EmbeddedSettingsPolicy.extraKeysFor(
+                activeIsX11, x11ExtraKeys, mPreferences.shouldShowTerminalToolbar()
+            )
+        )
+    }
+
+    /** Hides or shows system bars without changing the app's edge-to-edge layout. */
+    private fun applySystemBars(fullscreen: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller: WindowInsetsController = window.insetsController ?: return
+            if (fullscreen) {
+                controller.hide(WindowInsets.Type.systemBars())
+                controller.systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                controller.show(WindowInsets.Type.systemBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (fullscreen) {
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+            } else {
+                0
+            }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         Logger.logDebug(LOG_TAG, "onStart")
@@ -372,7 +468,7 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
         Logger.logDebug(LOG_TAG, "onResume")
 
         // Sync SharedPreferences → TermuxViewModel (bridge from Settings screen)
-        mViewModel.setExtraKeysVisible(mPreferences.shouldShowTerminalToolbar())
+        applyCurrentX11DisplaySettings()
         mViewModel.setFontSize(mPreferences.getFontSize().toFloat())
         mViewModel.setNativeRenderer(mPreferences.isNativeComposeRendererEnabled())
         mViewModel.setHyperlinksEnabled(mPreferences.isTerminalHyperlinksEnabled())
@@ -578,6 +674,9 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
     override fun onDestroy() {
         super.onDestroy()
         Logger.logDebug(LOG_TAG, "onDestroy")
+
+        mX11PrefsListener?.let { mX11Prefs?.get()?.unregisterOnSharedPreferenceChangeListener(it) }
+        mX11PrefsListener = null
 
         mDiagnosticsHandler?.removeCallbacks(mDiagnosticsRunnable)
         mDiagnosticsHandler = null
@@ -1378,7 +1477,7 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
 
             // Re-apply extra keys, toolbar and font size preferences to the ViewModel
             loadExtraKeysConfig()
-            mViewModel.setExtraKeysVisible(mPreferences.shouldShowTerminalToolbar())
+            applyCurrentX11DisplaySettings()
             mViewModel.setFontSize(mPreferences.getFontSize().toFloat())
             // Reload the terminal font and ligature setting (the in-app font selector or an
             // external ~/.termux/font.ttf may have changed).
