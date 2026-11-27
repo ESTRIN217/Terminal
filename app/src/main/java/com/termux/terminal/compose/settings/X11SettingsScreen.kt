@@ -76,7 +76,9 @@ fun X11SettingsScreen(
     )
 
     Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.fillMaxSize().then(
+            if (embedded) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+        ),
         containerColor = if (embedded) Color.Transparent else MaterialTheme.colorScheme.background,
         contentWindowInsets = if (embedded) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
         topBar = {

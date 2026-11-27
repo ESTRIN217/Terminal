@@ -77,7 +77,9 @@ fun LicensesScreen(
         rememberTopAppBarState()
     )
     Scaffold(
-        modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = modifier.fillMaxSize().then(
+            if (embedded) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+        ),
         topBar = {
             if (!embedded) MediumTopAppBar(
                 title = {

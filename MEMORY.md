@@ -19,6 +19,7 @@
 - Sitio `public/` y wiki reajustados (→ 2026-11-09): API 7.0/24 en requisitos, JSON-LD y `wiki/`; `404.html` versionless. Wiki con `tecnicos.html`, sin JS. Sin desplegar.
 
 ## Decisiones permanentes
+- **Scroll en pantallas embebidas (fix 2026-11-27)**: `nestedScroll(scrollBehavior.nestedScrollConnection)` solo se aplica cuando la `MediumTopAppBar` está compuesta (`!embedded`). En two-pane, X11/Acerca/Licencias comparten el `Scaffold` sin barra; dejar el connection activo bloqueaba el scroll de su `LazyColumn`.
 - **MediumTopAppBar**: todas las pantallas de Ajustes (shell, X11, Acerca de y Licencias) usan `MediumTopAppBar` con `exitUntilCollapsedScrollBehavior` y `nestedScroll`; `contentPadding` incluye `calculateTopPadding()+4.dp` y 16 dp laterales. Verificado en móvil 2026-11-27.
 - **Detalles de Ajustes (enmienda 2026-11-27)**: el detalle móvil, el panel tablet/PC y X11 usan `LazyColumn(contentPadding=...)` con `item { contenido }`, como `~/ui-polish-md3`; no `Column(verticalScroll)`. Acerca/Licencias ya lo usaban. Las pantallas embebidas se renderizan fuera del scroll del shell para evitar el crash de altura infinita.
 - **Selección en Ajustes (enmienda 2026-11-27)**: en tablet/PC la categoría efectiva es `selectedId ?: primera` (`SettingsCatalog.effectiveCategoryId`) y ES LA ÚNICA resaltada; el detalle muestra esa misma categoría. En móvil el overview no resalta nada. El flag `isTwoPane` se pasa explícitamente y NO se deduce de `selectedId != null`.
