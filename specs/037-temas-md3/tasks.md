@@ -29,3 +29,8 @@
     `./gradlew test`, `./gradlew :filemanager:test` y `assembleDebug` en verde;
     verificación en dispositivo de los diez temas, AMOLED y paleta
     personalizada; `MEMORY.md` actualizado.
+
+- [x] **T7. Revisión de contraste (2026-11-27).** RF-2, RF-4
+  - Hecho cuando: los temas oscuros derivan `surfaceContainer*` desde el fondo
+    hacia el texto, con test de luminancia; verificado Tokyo Night en dispositivo
+    (tarjetas oscuras y texto legible). Build y tests verdes.

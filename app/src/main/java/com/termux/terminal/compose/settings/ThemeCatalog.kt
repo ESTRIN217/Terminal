@@ -89,9 +89,11 @@ object ThemeCatalog {
         onBackground = foreground,
         surface = background,
         onSurface = foreground,
-        surfaceVariant = mix(foreground, background, 0.12f),
-        onSurfaceVariant = mix(foreground, background, 0.32f),
-        outline = mix(foreground, background, 0.5f),
+        // Containers must stay CLOSE TO THE BACKGROUND in dark themes: mix from
+        // background towards foreground, not the other way round.
+        surfaceVariant = mix(background, foreground, 0.10f),
+        onSurfaceVariant = mix(foreground, background, 0.28f),
+        outline = mix(foreground, background, 0.45f),
         error = error,
         onError = background
     )

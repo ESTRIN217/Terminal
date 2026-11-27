@@ -123,10 +123,11 @@ private fun ThemeCatalog.ThemeColors.toColorScheme(): ColorScheme {
         background = bg, onBackground = onBg,
         surface = surf, onSurface = onSurf,
         surfaceVariant = surfVar, onSurfaceVariant = onSurfVar,
-        surfaceContainer = surfVar,
-        surfaceContainerHigh = Color(ThemeCatalog.mix(surfaceVariant, surface, 0.5f)),
-        surfaceContainerHighest = Color(ThemeCatalog.mix(surfaceVariant, onSurface, 0.15f)),
-        outline = outlineColor, outlineVariant = Color(ThemeCatalog.mix(outline, surface, 0.6f)),
+        surfaceContainer = Color(ThemeCatalog.mix(background, onSurface, if (isDark) 0.08f else 0.05f)),
+        surfaceContainerHigh = Color(ThemeCatalog.mix(background, onSurface, if (isDark) 0.12f else 0.08f)),
+        surfaceContainerHighest = Color(ThemeCatalog.mix(background, onSurface, if (isDark) 0.18f else 0.12f)),
+        outline = outlineColor,
+        outlineVariant = Color(ThemeCatalog.mix(background, outline, if (isDark) 0.35f else 0.5f)),
         error = err, onError = onErr
     ) else lightColorScheme(
         primary = p, onPrimary = onP,
@@ -137,10 +138,11 @@ private fun ThemeCatalog.ThemeColors.toColorScheme(): ColorScheme {
         background = bg, onBackground = onBg,
         surface = surf, onSurface = onSurf,
         surfaceVariant = surfVar, onSurfaceVariant = onSurfVar,
-        surfaceContainer = surfVar,
-        surfaceContainerHigh = Color(ThemeCatalog.mix(surfaceVariant, surface, 0.5f)),
-        surfaceContainerHighest = Color(ThemeCatalog.mix(surfaceVariant, onSurface, 0.15f)),
-        outline = outlineColor, outlineVariant = Color(ThemeCatalog.mix(outline, surface, 0.6f)),
+        surfaceContainer = Color(ThemeCatalog.mix(background, onSurface, if (isDark) 0.08f else 0.05f)),
+        surfaceContainerHigh = Color(ThemeCatalog.mix(background, onSurface, if (isDark) 0.12f else 0.08f)),
+        surfaceContainerHighest = Color(ThemeCatalog.mix(background, onSurface, if (isDark) 0.18f else 0.12f)),
+        outline = outlineColor,
+        outlineVariant = Color(ThemeCatalog.mix(background, outline, if (isDark) 0.35f else 0.5f)),
         error = err, onError = onErr
     )
 }

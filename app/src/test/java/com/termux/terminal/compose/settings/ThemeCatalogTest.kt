@@ -50,6 +50,26 @@ class ThemeCatalogTest {
     }
 
     @Test
+    fun darkThemeContainersStayCloseToBackground() {
+        ThemeCatalog.themes
+            .filter { it.id != ThemeCatalog.LIGHT && it.id != ThemeCatalog.MD3_EXPRESSIVE }
+            .forEach { theme ->
+                val background = brightness(theme.colors.background)
+                val container = brightness(theme.colors.surfaceVariant)
+                val text = brightness(theme.colors.onSurface)
+                assertTrue("${theme.id}: container must stay dark", container < text)
+                assertTrue("${theme.id}: container too light", container - background < 40)
+            }
+    }
+
+    private fun brightness(color: Int): Int {
+        val r = (color shr 16) and 0xFF
+        val g = (color shr 8) and 0xFF
+        val b = color and 0xFF
+        return (r * 299 + g * 587 + b * 114) / 1000
+    }
+
+    @Test
     fun colorMixingKeepsOpaqueAlpha() {
         val mixed = ThemeCatalog.mix(0xFFFFFFFF.toInt(), 0xFF000000.toInt(), 0.5f)
         assertEquals(0xFF808080.toInt(), mixed)
