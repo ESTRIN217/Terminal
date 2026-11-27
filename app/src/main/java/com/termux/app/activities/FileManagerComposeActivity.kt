@@ -85,7 +85,10 @@ class FileManagerComposeActivity : ComponentActivity() {
             val terminalTypeface = remember(mFontRevision, fontId) {
                 TerminalFontLoader.resolve(this@FileManagerComposeActivity, fontId)
             }
-            TermuxExpressiveTheme(terminalTypeface = terminalTypeface) {
+            TermuxExpressiveTheme(
+                themeId = mPreferences.getAppTheme(),
+                terminalTypeface = terminalTypeface
+            ) {
                 FileManagerScreen(
                     viewModel = mViewModel,
                     onOpenFile = { openFile(it) },

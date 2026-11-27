@@ -63,6 +63,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                 terminalFontId = p.getTerminalFont(),
                 terminalFontLigatures = p.isTerminalFontLigaturesEnabled(),
                 useCustomColorScheme = p.shouldUseCustomColorScheme(),
+                themeId = p.getAppTheme(),
                 nativeComposeRenderer = p.isNativeComposeRendererEnabled(),
                 terminalHyperlinks = p.isTerminalHyperlinksEnabled(),
                 terminalImages = p.isTerminalImagesEnabled(),
@@ -137,6 +138,11 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     fun setUseCustomColorScheme(value: Boolean) {
         prefs?.setUseCustomColorScheme(value)
         _uiState.update { it.copy(useCustomColorScheme = value) }
+    }
+
+    fun setThemeId(value: String) {
+        prefs?.setAppTheme(value)
+        _uiState.update { it.copy(themeId = value) }
     }
 
     fun setNativeComposeRenderer(value: Boolean) {

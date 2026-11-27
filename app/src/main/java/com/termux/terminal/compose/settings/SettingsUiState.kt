@@ -19,6 +19,8 @@ data class SettingsUiState(
     val terminalFontId: String = "",
     val terminalFontLigatures: Boolean = true,
     val useCustomColorScheme: Boolean = false,
+    /** Selected app theme id (spec 037), persisted in TermuxAppSharedPreferences. */
+    val themeId: String = "md3_expressive",
     val nativeComposeRenderer: Boolean = false,
     val terminalHyperlinks: Boolean = true,
     val terminalImages: Boolean = true,

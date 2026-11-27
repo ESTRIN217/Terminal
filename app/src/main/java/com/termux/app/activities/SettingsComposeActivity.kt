@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -74,7 +75,11 @@ class SettingsComposeActivity : ComponentActivity() {
             val terminalTypeface = remember(mFontRevision, fontId) {
                 TerminalFontLoader.resolve(this@SettingsComposeActivity, fontId)
             }
-            TermuxExpressiveTheme(terminalTypeface = terminalTypeface) {
+            val settingsState by mViewModel.uiState.collectAsState()
+            TermuxExpressiveTheme(
+                themeId = settingsState.themeId,
+                terminalTypeface = terminalTypeface
+            ) {
                 SettingsScreen(
                     viewModel = mViewModel,
                     x11ViewModel = mX11ViewModel,

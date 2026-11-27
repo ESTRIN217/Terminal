@@ -97,6 +97,7 @@ import com.termux.terminal.compose.TermuxMainScreen
 import com.termux.terminal.compose.TermuxSessionUiModel
 import com.termux.terminal.compose.TermuxViewModel
 import com.termux.terminal.compose.TerminalViewRegistry
+import com.termux.terminal.compose.settings.ThemeCatalog
 import com.termux.terminal.x11.X11EmbeddedSettingsPolicy
 import com.termux.x11.LorieApp
 import com.termux.x11.Prefs
@@ -313,7 +314,8 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
             val terminalTypeface = remember(mFontRevision, fontId) {
                 TerminalFontLoader.resolve(this@TermuxComposeActivity, fontId)
             }
-            TermuxExpressiveTheme(terminalTypeface = terminalTypeface) {
+            val themeId = mPreferences.getAppTheme()
+            TermuxExpressiveTheme(themeId = themeId, terminalTypeface = terminalTypeface) {
                 // Spec 036: window effects follow the active tab, including tab switches.
                 LaunchedEffect(Unit) {
                     mViewModel.uiState.collect { uiState ->
@@ -324,7 +326,9 @@ class TermuxComposeActivity : ComponentActivity(), ServiceConnection {
                 val customColorScheme = remember(mPaletteRevision, useCustomColorScheme) {
                     if (useCustomColorScheme) TerminalColorSchemeLoader.load() else null
                 }
-                val palette = TerminalPalette.fromTheme(customColorScheme)
+                // Spec 037: a valid custom file wins; otherwise use the selected theme's scheme.
+                val paletteScheme = ThemeCatalog.paletteFor(themeId, customColorScheme)
+                val palette = TerminalPalette.fromTheme(paletteScheme)
                 val enableLigatures = mPreferences.isTerminalFontLigaturesEnabled()
                 Surface(
                     modifier = Modifier.fillMaxSize(),

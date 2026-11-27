@@ -4,12 +4,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.termux.R
 import com.termux.shared.termux.TermuxConstants
 import com.termux.terminal.compose.TerminalFontCatalog
+
+/** Localized label of one theme id (spec 037 RF-1). */
+@Composable
+private fun themeLabel(id: String): String = when (id) {
+    ThemeCatalog.MD3_EXPRESSIVE -> stringResource(R.string.theme_md3_expressive)
+    ThemeCatalog.LIGHT -> stringResource(R.string.theme_light)
+    ThemeCatalog.TOKYO_NIGHT -> stringResource(R.string.theme_tokyo_night)
+    ThemeCatalog.DRACULA -> stringResource(R.string.theme_dracula)
+    ThemeCatalog.ONE_DARK -> stringResource(R.string.theme_one_dark)
+    ThemeCatalog.NORD -> stringResource(R.string.theme_nord)
+    ThemeCatalog.SOLARIZED_DARK -> stringResource(R.string.theme_solarized_dark)
+    ThemeCatalog.MONOKAI -> stringResource(R.string.theme_monokai)
+    ThemeCatalog.GITHUB_DARK -> stringResource(R.string.theme_github_dark)
+    ThemeCatalog.BLACK_AMOLED -> stringResource(R.string.theme_black_amoled)
+    else -> stringResource(R.string.theme_md3_expressive)
+}
 
 /** Dedicated Appearance screen (spec 035 RF-1). Content only. */
 @Composable
@@ -78,4 +95,19 @@ fun AppearanceSettingsScreen(
             }
         }
     }
+
+    SettingsSection(title = stringResource(R.string.settings_theme_title)) {
+        SettingsCardList(count = 1) { _, shape ->
+            SettingsChoiceRow(
+                icon = Icons.Default.Palette,
+                title = stringResource(R.string.settings_theme_title),
+                options = ThemeCatalog.themes.map { themeLabel(it.id) },
+                selectedIndex = ThemeCatalog.themes.indexOfFirst { it.id == state.themeId }
+                    .coerceAtLeast(0),
+                shape = shape,
+                onSelected = { viewModel.setThemeId(ThemeCatalog.themes[it].id) }
+            )
+        }
+    }
+
 }

@@ -192,6 +192,14 @@ public final class TermuxPreferenceConstants {
 
 
         /**
+         * Defines the key for the selected app theme id (spec 037). The default keeps the
+         * existing Material 3 Expressive + dynamic color behaviour.
+         */
+        public static final String KEY_APP_THEME = "app_theme_id";
+        public static final String DEFAULT_VALUE_APP_THEME = "md3_expressive";
+
+
+        /**
          * Defines the key for whether the experimental native Compose Canvas terminal renderer
          * is enabled. When disabled (default) the legacy {@code TerminalView} is used.
          */

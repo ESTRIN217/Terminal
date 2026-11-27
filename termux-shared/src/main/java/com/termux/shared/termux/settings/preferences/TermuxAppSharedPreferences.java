@@ -332,6 +332,19 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_USE_CUSTOM_COLOR_SCHEME, value, false);
     }
 
+    /**
+     * Selected app theme id (spec 037).
+     *
+     * @return The persisted theme id or the default one.
+     */
+    public String getAppTheme() {
+        return SharedPreferenceUtils.getString(mSharedPreferences, TERMUX_APP.KEY_APP_THEME, TERMUX_APP.DEFAULT_VALUE_APP_THEME, false);
+    }
+
+    public void setAppTheme(String value) {
+        SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_THEME, value, false);
+    }
+
 
 
     /**
