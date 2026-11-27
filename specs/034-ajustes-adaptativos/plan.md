@@ -66,6 +66,13 @@ AboutScreen(onBack = onBack, onNavigateToLicenses = ..., embedded = true)
 X11SettingsScreen(viewModel = mX11ViewModel, onNavigateUp = onBack, embedded = true)
 ```
 
+## Enmienda 2026-11-27 (detalles con LazyColumn)
+
+El detalle móvil, el panel de detalle tablet/PC y la pantalla X11 usan
+`LazyColumn(contentPadding = ...)` con un único `item { contenido }`, como
+`~/ui-polish-md3`; ya no usan `Column(verticalScroll)`. Acerca de y Licencias
+ya eran `LazyColumn`. Las pantallas embebidas siguen fuera del scroll del shell.
+
 ## Decisiones justificadas
 
 1. **`BoxWithConstraints` en vez de `WindowSizeClass`/`NavigationSuiteScaffold`.**

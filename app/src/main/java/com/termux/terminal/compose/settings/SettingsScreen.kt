@@ -28,9 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.BugReport
@@ -595,21 +593,27 @@ private fun MobileSettingsDetail(
             )
         }
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .navigationBarsPadding()
-        ) {
-            SettingsDetailContent(
-                category = category,
-                state = state,
-                viewModel = viewModel,
-                x11ViewModel = x11ViewModel,
-                onImportFont = onImportFont,
-                onOpenX11 = onOpenX11
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = innerPadding.calculateTopPadding() + 4.dp,
+                bottom = 32.dp
             )
+        ) {
+            item {
+                SettingsDetailContent(
+                    category = category,
+                    state = state,
+                    viewModel = viewModel,
+                    x11ViewModel = x11ViewModel,
+                    onImportFont = onImportFont,
+                    onOpenX11 = onOpenX11
+                )
+            }
         }
     }
 }
@@ -765,20 +769,21 @@ private fun TwoPaneSettingsLayout(
                             embedded = true,
                             modifier = detailModifier
                         )
-                        else -> Column(
-                            modifier = detailModifier
-                                .verticalScroll(rememberScrollState())
-                                .padding(if (isWide) 20.dp else 12.dp)
+                        else -> LazyColumn(
+                            modifier = detailModifier,
+                            contentPadding = PaddingValues(if (isWide) 20.dp else 12.dp)
                         ) {
-                            selected?.let { category ->
-                                SettingsDetailContent(
-                                    category = category,
-                                    state = state,
-                                    viewModel = viewModel,
-                                    x11ViewModel = x11ViewModel,
-                                    onImportFont = onImportFont,
-                                    onOpenX11 = { onSelect(SettingsCategoryId.X11) }
-                                )
+                            item {
+                                selected?.let { category ->
+                                    SettingsDetailContent(
+                                        category = category,
+                                        state = state,
+                                        viewModel = viewModel,
+                                        x11ViewModel = x11ViewModel,
+                                        onImportFont = onImportFont,
+                                        onOpenX11 = { onSelect(SettingsCategoryId.X11) }
+                                    )
+                                }
                             }
                         }
                     }

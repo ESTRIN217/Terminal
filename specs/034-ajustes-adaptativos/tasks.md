@@ -49,3 +49,8 @@
   - Hecho cuando: `SettingsCatalog.effectiveCategoryId` devuelve la seleccionada
     o la primera, y esa única tarjeta se resalta en tablet/PC; el modo two-pane
     ya no se deduce de la selección. Test puro en verde y build verde.
+
+- [x] **T10. Detalles con LazyColumn y contentPadding (enmienda 2026-11-27).** RF-7
+  - Hecho cuando: detalle móvil, panel tablet/PC y pantalla X11 usan
+    `LazyColumn` con `contentPadding`; sin `Column(verticalScroll)` en el
+    contenido. Tests y build verdes.
