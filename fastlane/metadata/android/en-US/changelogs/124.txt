@@ -1,0 +1,11 @@
+Terminal 3.2.0
+
+- Ten themes for the UI and terminal palette.
+- Adaptive Settings on phone, tablet and PC.
+- Debian install with Material 3 Expressive, consent and Wi-Fi-only option.
+- Three touch modes in embedded X11 tabs: direct, simulated, trackpad.
+- Custom Tabs replace GeckoView; smaller APK.
+- X11 settings now apply in the embedded tab; drawer and topbar reworked.
+- Fixed lshw, lspci, dark theme contrast, tablet scroll and drawer crash.
+
+Needs Android 7.0+ on arm64-v8a.

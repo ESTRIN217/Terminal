@@ -5,6 +5,9 @@ Terminal is a terminal emulator application that brings a Linux command line exp
 * Access servers over SSH.
 * Check out projects with Git.
 * Run text-based programs.
+* Choose from ten themes for the interface and the terminal palette.
+* Use adaptive Settings layouts on phone, tablet and desktop.
+* Run graphical apps in embedded X11 tabs with three touch modes.
 
 At first start a Debian rootfs is downloaded and configured with proot. Core utilities are available out-of-box and additional software can be installed with the Debian package manager (apt).
 
