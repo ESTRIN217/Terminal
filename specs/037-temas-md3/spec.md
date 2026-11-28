@@ -1,6 +1,6 @@
 # Spec 037 — Temas de la aplicación y del terminal
 
-Estado: implementada (2026-11-27), pendiente verificación completa de los diez temas
+Estado: **cerrada (2026-11-27; implementada y verificada en dispositivo con los diez temas)**
 
 ## Contexto y objetivo
 

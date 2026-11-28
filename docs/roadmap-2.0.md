@@ -175,6 +175,22 @@ Bloque implementado **después** del cierre de la fase (los P0/P1 ya estaban hec
 
 **Descartado (decisión registrada):** `applicationIdSuffix ".debug"` + `resValue "string" "app_name"` para builds debug — cambiaría el id de paquete de los builds con los que se dogfoodea, rompería los paths hardcodeados de `TermuxConstants` (`/data/data/com.estrin217.terminal/...`) y el APK de respaldo v1.119.0. Se opta por no tocar `applicationId` ni `app_name` por ahora.
 
+### Pendiente para otra release — soporte multi-ABI (x86, x86_64, armeabi-v7a)
+
+Decisión 2026-11-28: **diferir**; 3.2.0 sigue siendo `arm64-v8a` exclusivo. Bloqueos
+de compilación ya localizados: `splits.abi` y `ndk.abiFilters` fijos en
+`app/build.gradle.kts`; `FATAL_ERROR` en `app/src/main/cpp/CMakeLists.txt` para
+cualquier ABI que no sea arm64, con `--target=aarch64-linux-android28`,
+`-Ttext=0x2000000000` y `objcopy elf64-littleaarch64` quemados en el pipeline del
+loader; `abiFilters 'arm64-v8a'` en `termux-x11/lorie/build.gradle`; assets
+`arm64-v8a/proot` y `arm64-v8a/virgl_test_server` en `TermuxConstants` (el script
+`build-virglrenderer.sh` solo genera aarch64); y el workflow
+`attach_debug_apks_to_release.yml` valida solo `universal` + `arm64-v8a`. Para que
+fuera **funcional**, además harían falta rootfs Debian y shims glibc
+(`termux-linkfix.so`, `termux-redir.so`) por arquitectura con hashes pinados y
+selección en `DebianInstaller`. El NDK 30 local sí aporta toolchains para los
+cuatro ABIs.
+
 ---
 
 ## 4. Estado

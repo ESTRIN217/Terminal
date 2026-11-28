@@ -57,6 +57,10 @@ Versión actual: Ver el [CHANGELOG](CHANGELOG.md) o las release.
   propia fuente (`~/.termux/font.ttf`, importable desde el almacenamiento), todas con Nerd
   Fonts v3.5.1. Las ligaduras se pueden activar o desactivar.
 - **Color de 24 bits** — esquemas personalizados desde `~/.termux/colors.properties`.
+- **Temas MD3** — diez temas que cambian a la vez la interfaz y la paleta del
+  terminal; el esquema personalizado sigue ganando en el terminal.
+- **Ajustes adaptativos** — overview → detalle en móvil, dos paneles en tablet y
+  detalle centrado en PC, con pantallas dedicadas para cada categoría.
 - **Imágenes en la terminal** — protocolo Kitty Graphics y OSC 1337 (iTerm2). Sixel no está
   soportado.
 - **Hipervínculos OSC 8** — se subrayan y se abren con un toque; las URLs impresas sin
@@ -69,7 +73,7 @@ Versión actual: Ver el [CHANGELOG](CHANGELOG.md) o las release.
 - **Aplicaciones gráficas sin root** — pestañas X11 integradas: el servidor X
   companion se lanza desde la propia app para el Debian/proot (con `DISPLAY` ya
   exportado), el teclado y las teclas extra llegan al guest con la semántica de la
-  app standalone, y hay ajustes dedicados (resolución, orientación, touch) para las
+  app standalone, y hay ajustes dedicados (resolución, orientación y tres modos táctiles: directo, simulado y trackpad) para las
   pestañas. Receta en la wiki.
 - **Refresco a 90/120 Hz**, con opción de forzar 60 Hz para ahorrar batería.
 - **Atribución de recursos** según el hardware del dispositivo (scrollback, parpadeo del

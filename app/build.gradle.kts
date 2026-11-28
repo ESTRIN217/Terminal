@@ -54,8 +54,8 @@ android {
         // Spec 025: sin GV; minSdk vuelve a 24 (spec 022 lo subió a 26 solo por GV).
         minSdk = providers.gradleProperty("minSdkVersion").orNull?.toInt() ?: 24
         targetSdk = providers.gradleProperty("targetSdkVersion").orNull?.toInt() ?: 28
-        versionCode = 123
-        val verName = appVersionName.ifEmpty { "3.1.0" }
+        versionCode = 124
+        val verName = appVersionName.ifEmpty { "3.2.0" }
         versionName = verName
         validateVersionName(verName)
 

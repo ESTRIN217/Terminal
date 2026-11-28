@@ -1,7 +1,7 @@
 Terminal is a terminal emulator application that brings a Linux command line experience to Android devices with no rooting or other special setup required.
 
 * Enjoy the Bash shell in a bundled Debian environment.
-* Edit files with nano and vim.
+* Edit files with nano, nvim and vim.
 * Access servers over SSH.
 * Check out projects with Git.
 * Run text-based programs.

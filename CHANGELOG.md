@@ -7,30 +7,86 @@ Todos los cambios relevantes de Terminal. El formato sigue
 Este proyecto es un fork independiente de [termux/termux-app](https://github.com/termux/termux-app)
 y no está afiliado al equipo de Termux.
 
-## [Sin publicar]
+## [3.2.0] — 2026-11-28
+
+### Añadido
+
+#### Terminal y X11
+- **Diez temas de aplicación y terminal** (spec 037): se eligen en Apariencia y se
+  aplican al instante; `~/.termux/colors.properties` sigue mandando en el terminal
+  cuando está activo, pero la interfaz usa siempre el tema elegido.
+- **Instalación de Debian en Material 3 Expressive** (spec 028): pantalla con
+  consentimiento la primera vez y opción «solo Wi-Fi» para no descargar el rootfs
+  con datos móviles.
+- **Modos de entrada táctil en X11** (spec 038): directo (XInput2), simulado
+  (toque = clic) y trackpad (arrastrar = mover, dos dedos = rueda), aplicables en
+  la pestaña ya conectada.
+
+#### Ajustes
+- **Estructura adaptativa** (spec 034): overview → detalle animado en móvil,
+  dos paneles en tablet y detalle centrado en PC.
+- **Pantallas dedicadas** (spec 035): Apariencia, Terminal, Teclado, Depuración,
+  Experimental y GPU salen de la lista única; X11 y Acerca de siguen como
+  categorías de primer nivel.
+
+#### Gestor de archivos
+- **Marcador fijo «Papelera»** (spec 032): acceso directo a `cacheDir/fm_trash`.
+
+### Cambiado
+
+- **Enlaces del terminal → pestaña personalizada** (spec 025): con o sin ajuste
+  activo, la app no reclama un motor propio; la web la pinta el navegador del
+  usuario.
+- **Drawer: «Navegador» → «Abrir en navegador»**: lanza una pestaña personalizada
+  (URL inicial `https://www.google.com`); si ningún navegador puede atenderlo,
+  aviso discreto sin cierre de la app.
+- **Ajustes X11 efectivos en la pestaña integrada** (spec 036): pantalla completa,
+  orientación forzada, teclas, resolución y escala se aplican en caliente, sin
+  recrear la actividad ni reiniciar la pestaña.
+- **Topbar, drawer y pestañas** (specs 029–031): la barra superior deja solo las
+  pestañas; hamburguesa, «Más» y «Dividir» pasan a las teclas extra y «+» al
+  drawer; las pestañas tienen ancho fijo de 120 dp y el drawer del gestor queda
+  unificado con el global.
+- **Menos repintados y arranque más ligero** (spec 026): salida agrupada en un
+  frame, buffer del pty de 16 KiB y paleta sin reaplicar en cada recomposición;
+  el sondeo de `/proc` se detiene cuando no hay sesiones.
 
 ### Eliminado
 
 - **Navegador interno y pestañas GeckoView** (spec 025, revierte spec 022): la
   app deja de embarcar motor web (arm64-v8a, pin 159) y de crear
-  "pestañas Navegador" en el sistema polimórfico; el drawer ahora solo abre
-  una **pestaña personalizada** (Custom Tab, `androidx.browser`) del navegador
-  del sistema (esquemas `http`/`https` únicamente); los enlaces del
-  terminal y del Menú «Más» con el ajuste «Abrir enlaces en pestaña
-  personalizada» abren en esa pestaña; sin enlace personalizado o con el
-  ajuste desactivado caen al navegador externo (`ACTION_VIEW`), y los esquemas
-  no web (`mailto:`, `file://`,…) siguen siempre por cauce externo.
+  "pestañas Navegador" en el sistema polimórfico; los esquemas no web
+  (`mailto:`, `file://`,…) siguen siempre por cauce externo.
 - **`minSdk` 26 → 24**: GV era el único motivo del aumento a 26 de spec 022;
   `targetSdk 28` se mantiene intencional y `compileSdk 37.2` también.
 
-### Cambiado
+### Corregido
 
-- **Enlaces del terminal → pestaña personalizada**: con o sin ajuste activo,
-  la app no reclama un motor propio; la web la pinta el navegador del usuario.
-- **Drawer: «Navegador» → «Abrir en navegador»**: lanza una pestaña
-  personalizada (URL inicial `https://www.google.com`); si ningún navegador
-  puede atenderlo, aviso discreto sin cierre de la app.
-- Tamaño del APK muy reducido (~104 MB APK release con GV → decenas de MB).
+- **`lshw` abortaba con `munmap_chunk(): invalid pointer`** (spec 033): el UID de la
+  app no puede enumerar `/sys/class` ni `/sys/bus` en Android stock y `lshw` 02.19
+  liberaba un puntero no inicializado tras un `scandir()` fallido. La sesión sirve
+  una raíz sysfs vacía legible mediante binds de proot y restaura `/sys/devices` y
+  otros subárboles útiles: `lshw` termina con código 0 y `lscpu` queda intacto.
+- **`lspci` volvía a fallar sin root** (spec 024): Android oculta los dispositivos
+  PCI a `untrusted_app`; la sesión sirve una vista PCI vacía legible cuando no hay
+  hardware real y usa la vía nativa cuando sí existe. `lspci` termina con código 0.
+- **Contraste de los temas oscuros**: los contenedores se derivan mezclando desde
+  `background` hacia `onSurface`, no al revés; así no aparecen tarjetas claras con
+  texto claro.
+- **Scroll en pantallas embebidas de tablet/PC**: X11, Acerca de y Licencias
+  recuperan el scroll al compartir `Scaffold` sin barra superior.
+- **Crash por scroll anidado en el drawer** (spec 032): el scroll lo aporta el
+  host, no `FileManagerDrawerContent`.
+- **El editor del rootfs no detectaba neovim** (enmienda spec 009, RF-2): la lista
+  `DEBIAN_EDITOR_CANDIDATES` no incluía `nvim`, así que tras `apt install neovim` la
+  acción «Abrir con… › Rootfs» avisaba «no hay editor» aunque el binario existiera en
+  `usr/bin/nvim`. Ahora se sondea en el orden nano→nvim→vim→…
+
+### Notas
+
+- Tamaño del APK release: de ~104 MB con GeckoView a decenas de MB.
+- Verificada en dispositivo (Infinix X6525, Android 13, `arm64-v8a`) el
+  27 de noviembre de 2026.
 
 
 ## [3.1.0] — 2026-10-30
@@ -62,20 +118,6 @@ y no está afiliado al equipo de Termux.
 - **«Descomprimir aquí»** (spec 023): el menú More de un archivo `.zip`, `.tar.xz`
   o `.7z` lo descomprime en la carpeta actual con el indicador de ocupado y aviso de
   resultado por snack bar.
-
-### Corregido
-
-- **`lshw` abortaba con `munmap_chunk(): invalid pointer`** (spec 033): el UID de la
-  app no puede enumerar `/sys/class` ni `/sys/bus` en Android stock y `lshw` 02.19
-  liberaba un puntero no inicializado tras un `scandir()` fallido. La sesión sirve
-  una raíz sysfs vacía legible mediante binds de proot y restaura `/sys/devices` y
-  otros subárboles útiles: `lshw` termina con código 0 y `lscpu` queda intacto.
-
-#### Gestor de archivos
-- **El editor del rootfs no detectaba neovim** (enmienda spec 009, RF-2): la lista
-  `DEBIAN_EDITOR_CANDIDATES` no incluía `nvim`, así que tras `apt install neovim` la
-  acción «Abrir con… › Rootfs» avisaba «no hay editor» aunque el binario existiera en
-  `usr/bin/nvim`. Ahora se sondea en el orden nano→nvim→vim→…
 
 ### Notas técnicas
 - R8 (`assembleRelease`) verificado en esta release tras resolución de missing-class

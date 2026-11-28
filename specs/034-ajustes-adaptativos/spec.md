@@ -1,6 +1,6 @@
 # Spec 034 — Estructura adaptativa de Ajustes
 
-Estado: implementada (2026-11-26), pendiente verificación en dispositivo
+Estado: **cerrada (2026-11-27; implementada y verificada en dispositivo)**
 
 ## Contexto y objetivo
 

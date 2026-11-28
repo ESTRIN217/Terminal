@@ -1,6 +1,6 @@
 # Spec 038 — Modo de entrada táctil en la pestaña X11
 
-Estado: implementada (2026-11-27), verificación parcial en dispositivo
+Estado: **cerrada (2026-11-27; implementada y verificada en dispositivo en los tres modos)**
 
 ## Contexto y objetivo
 

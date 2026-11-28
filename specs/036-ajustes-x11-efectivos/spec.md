@@ -1,6 +1,6 @@
 # Spec 036 — Ajustes X11 efectivos en la pestaña integrada
 
-Estado: implementada (2026-11-26), pendiente verificación en dispositivo
+Estado: **cerrada (2026-11-27; implementada y verificada en dispositivo)**
 
 ## Contexto y objetivo
 
