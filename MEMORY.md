@@ -14,7 +14,7 @@
 - Decisión: `ExtraKeySpecialKeys` (función pura) resuelve la tecla → acción antes del `when(activeModel)`, así DRAWER/SPLIT/KEYBOARD funcionan en FileManager y X11; MORE/PASTE/SCROLL siguen solo en Terminal. Limitación: config `extra-keys` personalizada sin esas teclas deja el drawer sin acceso táctil (gestos de borde desactivados).
 - Ampliación 2026-11-25 (spec 029): las 3 teclas de UI van en su propia página 3 del pager; «New session» y «Toggle Keyboard» vuelven a ser dos ítems apilados en el drawer (el `Row` se probó y se revirtió); `SecondaryScrollableTabRow` lleva `divider = { HorizontalDivider() }` (indicador del usuario intacto).
 - Gesto drawer (spec 029 RF-10, **verificado en dispositivo 2026-11-25**): `gesturesEnabled` sigue `false`; franja superpuesta de 40 dp con `padding(start = 16.dp)` y umbral 4 dp (`DrawerEdgeGesture` pura + tests). **Los primeros 16 dp del borde pertenecen al gesto «atrás» del sistema** (`navigation_mode=2`): un swipe desde x=5 px sale de la app y nunca llega al drawer; un `pointerInput` en modifier ancestor tampoco sirve porque el terminal consume los moves en Main. Verificado: swipe desde 40 px abre, desde 300 px no. Sin gesto de cierre. Tests y `assembleDebug` verdes.
-- **v3.2.0 PUBLICADA (2026-11-28)**: tag `v3.2.0`, master `60e42bc4`. APK firmado
+- **v3.2.0 PUBLICADA (2026-11-28)**: tag `v3.2.0`, master alineado con `origin/master`. APK firmado
   `terminal_3.2.0_universal.apk` (17.149.903 B → 16 MB) + `terminal_3.2.0_sha256sums`
   (`8fce50b6…`); CI adjuntó los debug. CHANGELOG 3.2.0, specs 034–038 cerradas,
   iconos nuevos (41 PNG a petición del usuario) y `public/img/icon-192.png`
